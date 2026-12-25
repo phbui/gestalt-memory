@@ -15,12 +15,11 @@ code -- see knowledge/sample-entry-b9f77b.md ^hook-json-deny and tests/test_hub_
 
 from __future__ import annotations
 
-import json
 import os
-import subprocess
 from pathlib import Path
 
 import pytest
+from guard_run import run_guard
 
 REPO = Path(__file__).resolve().parent.parent
 HOOK = REPO / "claude-tree" / "hooks" / "safety-guard-bash.sh"
@@ -51,11 +50,27 @@ def _hook_state_dir(tmp_path_factory):
 
 
 def _run(cmd: str) -> bool:
-    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}})
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(REPO)}
     env.pop("HUB_MAINTENANCE", None)
-    r = subprocess.run(["bash", str(HOOK)], input=payload, capture_output=True, text=True, env=env)
-    return '"deny"' in r.stdout
+    return run_guard(HOOK, {"tool_name": "Bash", "tool_input": {"command": cmd}}, env=env)[0]
+
+
+@pytest.mark.parametrize("body,answer", [
+    ("exit 0", False),
+    ("cat >/dev/null; echo '{\"permissionDecision\": \"deny\"}'", True),
+    ("exit 1", None),
+    ("echo 'line 9: syntax error' >&2; exit 2", None),
+    ("echo 'jq: command not found' >&2", None),
+], ids=["allow", "deny", "exit-1", "syntax-error", "stderr-only"])
+def test_a_broken_guard_is_no_allow(tmp_path, body, answer):
+    """109 "allowed" rows stayed green on a guard that crashed (2026-12-24). They all go through run_guard."""
+    script = tmp_path / "guard.sh"
+    script.write_text(body + "\n")
+    if answer is None:
+        with pytest.raises(AssertionError, match="the guard broke on"):
+            run_guard(script, {"tool_input": {"command": "ls"}})
+    else:
+        assert run_guard(script, {"tool_input": {"command": "ls"}})[0] is answer
 
 
 @pytest.mark.parametrize("cmd,denied", CASES, ids=[c[0][:40] for c in CASES])
@@ -101,10 +116,8 @@ MCP_HOOK = REPO / "claude-tree" / "hooks" / "safety-guard-mcp.sh"
 
 
 def _run_mcp(sql: str) -> bool:
-    payload = json.dumps({"tool_name": "mcp__db__query", "tool_input": {"sql": sql}})
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(REPO)}
-    r = subprocess.run(["bash", str(MCP_HOOK)], input=payload, capture_output=True, text=True, env=env)
-    return '"deny"' in r.stdout
+    return run_guard(MCP_HOOK, {"tool_name": "mcp__db__query", "tool_input": {"sql": sql}}, env=env)[0]
 
 
 # The SQL guard tested only for the PRESENCE of the keyword WHERE, so any tautology

@@ -66,6 +66,7 @@ def test_fts_only_meta_does_not_disable_the_vector_leg(srv, indexer):
 def db_file(tmp_path, monkeypatch, indexer):
     path = tmp_path / "gestalt.db"
     monkeypatch.setattr(indexer, "DB_PATH", path, raising=False)
+    monkeypatch.setattr(indexer, "STAMP_PATH", tmp_path / "gestalt.db.stamp", raising=False)
     kd = tmp_path / "knowledge"
     kd.mkdir()
     (kd / "a.md").write_text("old\n", encoding="utf-8")
@@ -116,6 +117,23 @@ def test_needs_rebuild_leaves_an_index_without_meta_to_the_mtime_rules(db_file, 
     import os
     os.remove(indexer.DB_PATH)
     db_file({})
+    assert indexer.needs_rebuild()[0] is False
+
+
+def test_needs_rebuild_notices_an_index_another_builder_version_stamped(db_file, indexer):
+    """2026-12-24: a merge changed only the builder. It called the index up to date, kept the old stamp, and index-publish refused it on the hub."""
+    db_file(_current(indexer))
+    indexer.STAMP_PATH.write_text(f"{'a' * 40} {indexer._builder_schema_hash()} 1\n")
+    assert indexer.needs_rebuild()[0] is False
+    indexer.STAMP_PATH.write_text(f"{'a' * 40} 0123456789ab 1\n")
+    assert indexer.needs_rebuild()[0] is True
+
+
+@pytest.mark.parametrize("stamp", [None, "", "onlyasha\n"])
+def test_needs_rebuild_leaves_an_index_without_a_readable_stamp_to_the_other_rules(db_file, indexer, stamp):
+    db_file(_current(indexer))
+    if stamp is not None:
+        indexer.STAMP_PATH.write_text(stamp)
     assert indexer.needs_rebuild()[0] is False
 
 

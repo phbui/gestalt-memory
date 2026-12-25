@@ -31,6 +31,19 @@ def test_auroc_ties_count_half():
     assert cal.auroc([1, 1, 1, 1], [0, 1, 0, 1]) == 0.5
 
 
+def test_ranks_match_the_plain_definition():
+    """A rank is 1 + the values below + half of the other equal values. NaN equals nothing, so each one takes its own place after the numbers."""
+    def plain(row):
+        nans = np.cumsum(np.isnan(row))
+        return [sum(~np.isnan(row)) + nans[i] if np.isnan(v) else 1 + sum(row < v) + (sum(row == v) - 1) / 2 for i, v in enumerate(row)]
+
+    rng, nan = np.random.default_rng(5), float("nan")
+    rows = {"random": rng.normal(size=(20, 30)), "tied": rng.integers(0, 4, (20, 30)).astype(float), "constant": np.full((2, 7), 3.0),
+            "one column": np.ones((3, 1)), "nan": np.array([[nan, 2.0, 2.0, nan, -1.0], [nan] * 5]), "infinite": np.array([[np.inf, 0.0, -np.inf, np.inf]])}
+    for name, s in rows.items():
+        assert cal._rank_rows(s).tolist() == [plain(r) for r in s], name
+
+
 def test_ece_zero_when_calibrated_and_large_when_overconfident():
     levels = np.linspace(0.05, 0.95, 10)
     pred = np.repeat(levels, 100)

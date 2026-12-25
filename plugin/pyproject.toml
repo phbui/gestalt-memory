@@ -1,0 +1,9 @@
+# The environment that uv makes for the server and the hook. The code itself is in lib/, a copy of the package at the same commit.
+[project]
+name = "gestalt-memory-plugin"
+version = "0"  # the version of the plugin is in .claude-plugin/plugin.json
+requires-python = ">=3.11"
+dependencies = ["mcp>=1.0,<1.30"]
+
+[tool.uv]
+package = false

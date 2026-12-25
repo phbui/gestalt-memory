@@ -173,25 +173,17 @@ def compute_signals(scores: dict[str, dict[str, list[float]]], primary: str, qid
 # ---------------------------------------------------------------- pure metrics
 
 def _rank_rows(s: np.ndarray) -> np.ndarray:
-    """Average ranks (1 is lowest) along the last axis of a 2-D array."""
-    try:
-        from scipy.stats import rankdata
-        return rankdata(s, axis=1)
-    except ImportError:
-        out = np.empty(s.shape, dtype=float)
-        for i, row in enumerate(s):
-            order = np.argsort(row, kind="stable")
-            sr = row[order]
-            ranks = np.empty(len(row))
-            j = 0
-            while j < len(row):
-                k = j
-                while k + 1 < len(row) and sr[k + 1] == sr[j]:
-                    k += 1
-                ranks[order[j:k + 1]] = (j + k) / 2 + 1
-                j = k + 1
-            out[i] = ranks
-        return out
+    """Average ranks (1 is lowest) along the last axis of a 2-D array. Equal values share the mean of their places. A NaN equals nothing and ranks last."""
+    n = s.shape[1]
+    order = np.argsort(s, axis=1, kind="stable")
+    sr, at = np.take_along_axis(s, order, 1), np.arange(n)
+    new = np.ones((len(s), n + 1), dtype=bool)  # new[:, k]: a run of equal values starts at place k. Place n closes the last run.
+    new[:, 1:n] = sr[:, 1:] != sr[:, :-1]
+    first = np.maximum.accumulate(np.where(new[:, :n], at, 0), axis=1)
+    last = np.minimum.accumulate(np.where(new[:, 1:], at, n)[:, ::-1], axis=1)[:, ::-1]
+    out = np.empty(s.shape, dtype=float)
+    np.put_along_axis(out, order, (first + last) / 2 + 1, 1)
+    return out
 
 
 def _auroc_rows(s: np.ndarray, y: np.ndarray) -> np.ndarray:

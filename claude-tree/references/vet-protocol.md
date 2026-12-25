@@ -392,7 +392,7 @@ not reached: {list}" — the not-reached list routes to NEEDS-PHI if nonempty.
 
 ### Gate 1 — 4-way verification round
 
-Four parallel agents on the FIXED document, fresh context, no triage history. Each gets the discipline block + shared context minus round history:
+Four parallel agents on the FIXED document, fresh context, no triage history. After `skip` nothing was fixed: they check the document as it stands, report and edit nothing. Each gets the discipline block + shared context minus round history:
 
 1. **Numbers verifier** — re-derive every numeric token from its source (script re-execution where in scope, recomputation otherwise); MTH's protocol, applied to the final text. Verify against live primary sources only — never against correction notes, prior-audit comments, or any artifact describing the evidence rather than being it.
 2. **Citation/quote verifier** — CIT's checks (a)-(d) from scratch on the final text; all quotes exact-grepped again.

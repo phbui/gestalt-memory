@@ -96,4 +96,4 @@ Folded in from `/capture` on 2026-11-02. Deterministic memory write: invoked mea
 
 - Never refuse, never editorialize, never summarize the text beyond light cleanup of dictation artifacts.
 - Preserve Phi's wording — this is his idea log, not your paraphrase.
-- Commitments are never deleted by this skill. Never choose the answer for him. Only `/weekly-review` resolves the rest and archives them.
+- Commitments are never deleted by this skill. `--phi` tags one that only he can do. Never choose the answer for him. Only `/weekly-review` resolves the rest and archives them.

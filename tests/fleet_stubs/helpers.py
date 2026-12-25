@@ -6,10 +6,11 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from settle import run_settled  # noqa: E402
+from settle import run_settled, until  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 BIN = REPO / "tools" / "fleet" / "bin"
@@ -248,7 +249,13 @@ def tmux_available():
 
 class FakeInbox:
     """A fake Claude Code inbox: a Unix socket at <FLEET_INBOX_DIRS>/<pid>.sock that records each JSON line it receives.
-    With `transcript`, it also appends each line to that file, the way a session's transcript records a delivered message."""
+    With `transcript`, it also appends each line to that file, the way a session's transcript records a delivered message.
+
+    `lines` and `texts()` first send a marker through the same socket and wait until the server has read it. The server takes one
+    connection at a time, in order, so every message whose sender has returned is recorded by then. "No message came" needs no
+    guessed wait. They miss what a process left in the background sends later. final_texts() waits for such a process first."""
+
+    MARKER = "fake_inbox_marker"
 
     def __init__(self, env, pid, transcript=None):
         import socket
@@ -257,7 +264,7 @@ class FakeInbox:
         d.mkdir(parents=True, exist_ok=True)
         d.chmod(0o700)  # like Claude Code's own cc-socks dir: the poster refuses a dir others can write (SECURITY N4)
         self.path = str(d / ("%d.sock" % int(pid)))
-        self.lines, self.transcript = [], transcript
+        self._lines, self._markers, self.transcript = [], set(), transcript
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.bind(self.path)
         self.sock.listen(8)
@@ -287,17 +294,49 @@ class FakeInbox:
                 pass
             c.close()
             for line in buf.decode().splitlines():
-                self.lines.append(json.loads(line))
+                if self.MARKER in json.loads(line):
+                    self._markers.add(json.loads(line)[self.MARKER])
+                    continue
+                self._lines.append(json.loads(line))
                 if self.transcript:
                     Path(self.transcript).parent.mkdir(parents=True, exist_ok=True)
                     with open(self.transcript, "a") as f:
                         f.write(json.dumps({"type": "user", "message": json.loads(line)["message"]}) + "\n")
 
-    def texts(self, timeout=60.0):
-        end = time.time() + timeout
-        while not self.lines and time.time() < end:
-            time.sleep(0.05)
+    def _settle(self):
+        import socket
+        marker = uuid.uuid4().hex
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+            c.settimeout(60)
+            c.connect(self.path)
+            c.sendall(json.dumps({self.MARKER: marker}).encode() + b"\n")
+        until(lambda: marker in self._markers or not self.thread.is_alive(), "the marker in the fake inbox")
+        assert marker in self._markers, "the fake inbox's server thread died, so what it received is unknown"
+
+    @property
+    def lines(self):
+        if not self._stop:
+            self._settle()
+        return self._lines
+
+    def texts(self):
         return [l["message"]["content"] for l in self.lines]
+
+    def _senders(self):
+        """Processes started with this inbox's FLEET_INBOX_DIRS, a detached child too. It reads /proc, so macOS shows none."""
+        mine = b"FLEET_INBOX_DIRS=" + os.path.dirname(self.path).encode()
+        for p in Path("/proc").glob("[0-9]*/environ"):
+            try:
+                if p.parent.name != str(os.getpid()) and mine in p.read_bytes().split(b"\0"):
+                    yield int(p.parent.name)
+            except OSError:
+                pass  # it ended, or it is another user's
+
+    def final_texts(self):
+        """texts() once no process that could still send here is left. For a test that says a message was refused."""
+        for _ in range(2):  # a sender can start a child and end while /proc is read
+            until(lambda: not list(self._senders()), "the end of every process with this inbox in its environment")
+        return self.texts()
 
     def close(self):
         self._stop = True

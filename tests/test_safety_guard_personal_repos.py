@@ -3,10 +3,11 @@
 The shipped default matches no repository. A repo list comes from GESTALT_PERSONAL_REPO_RE or from the first line of $GESTALT_DIR/.personal-repos."""
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 from pathlib import Path
+
+from guard_run import run_guard
 
 REPO = Path(__file__).resolve().parent.parent
 HOOK = REPO / "claude-tree" / "hooks" / "safety-guard-bash.sh"
@@ -30,9 +31,7 @@ def _denies_push_to_main(tmp_path: Path, *, env_re: str | None = None, cfg: str 
     env.pop("HUB_MAINTENANCE", None)
     if env_re is not None:
         env["GESTALT_PERSONAL_REPO_RE"] = env_re
-    payload = json.dumps({"tool_name": "Bash", "cwd": str(work), "tool_input": {"command": PUSH_TO_MAIN}})
-    r = subprocess.run(["bash", str(HOOK)], input=payload, capture_output=True, text=True, env=env)
-    return '"deny"' in r.stdout
+    return run_guard(HOOK, {"tool_name": "Bash", "cwd": str(work), "tool_input": {"command": PUSH_TO_MAIN}}, env=env)[0]
 
 
 def test_default_loosens_nothing(tmp_path):

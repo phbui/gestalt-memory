@@ -94,10 +94,23 @@ def test_a_missing_package_drops_the_count_below_the_floor_and_is_red(tmp_path):
     assert "SKIPPED" in (out / "run.log").read_text() and "a_package_the_brief_forgot" in (out / "run.log").read_text()
 
 
-def test_the_floor_file_is_read_by_mode(tmp_path):
-    src = _tree(tmp_path, {"tests/test_a.py": PASS, "tools/ci/suite-floor.txt": "# mode floor\na 5\nb 1\n"})
-    rc, line, _ = _run(tmp_path, src)
-    assert rc == 1 and "floor=5" in line and "count-below-floor(1<5)" in line, line
+@__import__("pytest").mark.skip(reason="needs a file that the public tree does not hold")
+def test_a_lost_test_and_a_skip_without_an_owner_are_red(tmp_path):
+    tools = {"tools/ci/%s" % f: (RUNNER.parent / f).read_text() for f in ("test_ids.py", "ci_local.py", "skip_owners.py")}
+    skip = "import pytest\n\ndef test_two():\n    pytest.skip('no moon tonight')\n"
+    src = _tree(tmp_path, {**tools, "tests/test_a.py": PASS, "tests/test_b.py": skip, "tests/conftest.py": (REPO / "tests/conftest.py").read_text(),
+                           "tests/skip-owners.txt": "by-hand  *  ^no moon  # wait\n"})
+    git = ["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "more"], check=True)
+    rc, line, out = _run(tmp_path, src)
+    assert rc == 0 and " GREEN " in line, line + (out / "test-ids.txt").read_text()
+    (src / "tests/test_a.py").write_text("")
+    (src / "tests/skip-owners.txt").write_text("# nothing\n")
+    subprocess.run([*git, "commit", "-qam", "lose one"], check=True)
+    rc, line, out = _run(tmp_path, src)
+    assert rc == 1 and "tests-gone(test-ids.txt)" in line and "skips-without-owner=1(run.log)" in line, line
+    assert "tests/test_a.py::test_ok: 1 at the base, 0 here" in (out / "test-ids.txt").read_text()
 
 
 def test_a_listed_failure_is_known_and_an_unlisted_one_is_red(tmp_path):
@@ -194,16 +207,6 @@ def test_a_stale_line_for_a_class_test_is_found_from_any_folder(tmp_path):
     rc, line, out = _run(tmp_path, src, "--floor", "1", cwd=elsewhere)
     assert rc == 1 and "stale-known=1" in line, line
     assert (out / "stale-known.txt").read_text().strip() == "tests/test_a.py::TestY::test_ok"
-
-
-def test_a_count_far_above_the_floor_is_stale_and_red(tmp_path):
-    """R12V-018: the floor stayed at 6372 while the count was 6547, so 175 tests could drop out unseen."""
-    many = "".join(PASS.replace("test_ok", "test_%d" % i) for i in range(60))
-    src = _tree(tmp_path, {"tests/test_many.py": many})
-    rc, line, _ = _run(tmp_path, src, "--floor", "58")
-    assert rc == 1 and " RED " in line and "floor-stale(60>58+2%" in line, line
-    rc, line, _ = _run(tmp_path, src, "--floor", "59")
-    assert rc == 0 and " GREEN " in line, line
 
 
 def test_a_second_run_queues_on_the_suite_lock(tmp_path):

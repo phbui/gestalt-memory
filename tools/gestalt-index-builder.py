@@ -348,6 +348,18 @@ def _index_meta_stale(expect_vectors: bool) -> bool:
     return pooling == "late" and meta.get("pooling") == "late" and meta.get("normalized") != "1"
 
 
+def _stamped_by_another_builder() -> bool:
+    """True when the stamp next to the index names another version of this file.
+
+    Such an index is never published or restamped, so calling it up to date left the hub with nothing to publish until a
+    note changed (2026-12-24). A missing or unreadable stamp makes no claim. A rebuild reuses every vector whose text is unchanged."""
+    try:
+        parts = STAMP_PATH.read_text().split()
+    except (OSError, ValueError):
+        return False
+    return len(parts) >= 2 and parts[1] != _builder_schema_hash()
+
+
 def needs_rebuild(expect_vectors: bool = False) -> tuple[bool, float | None]:
     """Check whether the index needs rebuilding.
 
@@ -359,7 +371,8 @@ def needs_rebuild(expect_vectors: bool = False) -> tuple[bool, float | None]:
       - The DB holds a note that is no longer on disk, or
       - In the folder layout, the notes differ from the file list stored in the DB, or
       - expect_vectors and the DB carries no sections_vec table, or
-      - index_meta records another text_format, embed profile, width or pooling than this run would build.
+      - index_meta records another text_format, embed profile, width or pooling than this run would build, or
+      - the stamp names another version of this builder.
 
     The vector case is the same failure as the empty-DB case one level up. A build that ran
     under a python without sqlite_vec produces a complete, current, FTS-only index: every
@@ -387,7 +400,7 @@ def needs_rebuild(expect_vectors: bool = False) -> tuple[bool, float | None]:
         return True, db_mtime
     if expect_vectors and _vector_leg_missing():
         return True, db_mtime
-    if _index_meta_stale(expect_vectors):
+    if _index_meta_stale(expect_vectors) or _stamped_by_another_builder():
         return True, db_mtime
     if FOLDER:
         return _file_list_changed(), db_mtime
@@ -1865,7 +1878,7 @@ if __name__ == "__main__":
         if not DB_PATH.exists():
             print(f"No index at {DB_PATH} — rebuild required.")
         elif rebuild_needed:
-            print(f"Index exists at {DB_PATH} but knowledge/rules files have changed — rebuild required.")
+            print(f"Index exists at {DB_PATH} but its notes, rules or builder have changed — rebuild required.")
         else:
             print(f"Index is up to date: {DB_PATH}")
         sys.exit(0)

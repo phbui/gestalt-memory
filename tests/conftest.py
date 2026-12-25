@@ -36,6 +36,11 @@ os.environ.setdefault("FLEET_SELF_HEAL", "0")
 
 REPO = Path(__file__).resolve().parent.parent
 
+# "<gate>:<path of skip-owners.txt>" (tools/ci/skip_owners.py). Taken out of the environment, so a pytest that a test starts is not judged.
+_SKIP_GATE, _, _SKIP_OWNERS = os.environ.pop("GESTALT_SKIP_OWNERS", "").partition(":")
+if _SKIP_OWNERS:
+    _SKIP_OWNERS = Path(_SKIP_OWNERS).resolve()
+
 # CI-102 (round 14): no test replaces the pytest process. bin/fleet-agent re-execs itself under `uv run --with psutil` when
 # psutil is missing, and a test that loaded it in-process under the brief's command (no psutil) turned pytest into the real
 # fleet-agent: the run ended mid-file with no summary line. In the pytest process itself an exec now raises, so the test fails
@@ -304,7 +309,9 @@ def _skip_on_a_missing_package(outcome):
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_setup(item):
-    _skip_on_a_missing_package((yield))
+    outcome = yield
+    _skip_on_a_missing_package(outcome)
+    _browser_test_outside_the_ui_job(item, outcome)
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -641,20 +648,40 @@ def _tool(name):
     return mod
 
 
-def pytest_collection_finish(session):
-    """Two counts. SUITE_COUNT_OUT is where tools/ci/suite_floor.py wants the number of tests. In the ui job, a run of the whole
-    browser list that collects another number of browser tests than suite-floor.txt says stops here."""
-    out = os.environ.get("SUITE_COUNT_OUT")
-    browser = [i for i in session.items if is_browser_test(i)]
-    if out:
-        Path(out).write_text(json.dumps({"total": len(session.items), "browser": len(browser)}))
-    if os.environ.get("FLEET_UI_TESTS") != "1":
+UI_FILES = _tool("ui_test_files")
+_UI_LIST = set(UI_FILES.ui_test_files()) if UI_FILES else set()
+
+
+def _browser_test_outside_the_ui_job(item, outcome):
+    """A browser test skips everywhere but in the ui job, so one in a file that the job does not run would run nowhere."""
+    file = os.path.relpath(str(item.fspath), REPO)
+    if _UI_LIST and file.startswith("tests/") and file not in _UI_LIST and is_browser_test(item):  # the public tree has no UI tests
+        outcome.force_exception(pytest.fail.Exception("a browser test in no CI job: tools/ci/ui_test_files.py does not list " + file, pytrace=False))
+
+
+# --- Every skip has an owner (2026-12-24) ----------------------------------------------------------------------------------------
+_unowned: list[str] = []
+
+
+def pytest_sessionfinish(session):
+    """The controller sees every skip of the run, those of a whole module too. Runs before the terminal summary is written."""
+    terminal = session.config.pluginmanager.get_plugin("terminalreporter")
+    if not _SKIP_OWNERS or os.environ.get("PYTEST_XDIST_WORKER") or terminal is None:
         return
-    files, floor = _tool("ui_test_files"), _tool("suite_floor")
-    if files is None or floor is None:
-        return
-    here = {"tests/" + Path(str(i.fspath)).name for i in session.items if Path(str(i.fspath)).parent == REPO / "tests"}
-    want = floor.floors((REPO / "tools/ci/suite-floor.txt").read_text()).get("ui")
-    ui = set(files.ui_test_files())
-    if ui and here >= ui and len(browser) != want:  # the public tree has no UI tests
-        raise pytest.UsageError("tools/ci/suite-floor.txt says ui %s, and this run holds %d browser tests. Run: %s" % (want, len(browser), floor.SET))
+    skips = [(r.nodeid.split("::")[0], (r.longrepr[2] if isinstance(r.longrepr, tuple) else str(r.longrepr)).removeprefix("Skipped: "))
+             for r in terminal.stats.get("skipped", [])]
+    # The tool sits beside the list, in the private tree. The exported suite is judged from there.
+    spec = importlib.util.spec_from_file_location("ci_skip_owners", _SKIP_OWNERS.parent.parent / "tools" / "ci" / "skip_owners.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    _unowned.extend(tool.unowned(_SKIP_GATE, skips, _SKIP_OWNERS.read_text(encoding="utf-8")))
+    if _unowned and session.exitstatus == 0:
+        session.exitstatus = 1
+
+
+def pytest_terminal_summary(terminalreporter):
+    if _unowned:
+        terminalreporter.section("skips without an owner")
+        for ln in _unowned:
+            terminalreporter.write_line("SKIP WITHOUT OWNER " + ln)
+        terminalreporter.write_line("Name the gate that runs each one in tests/skip-owners.txt, or run it here.")

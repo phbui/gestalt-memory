@@ -143,7 +143,7 @@ def test_letta_send_never_below_four_user_turns(tmp_path):
         assert r.returncode == 0, r.stderr
         assert _message_post_count(curl_log) == 0, f"{turns} user turns should never send"
         log_text = (state_dir / "health.log").read_text()
-        assert "noise filter" in log_text.splitlines()[-1] or "noise filter" in log_text, log_text
+        assert f"only {turns} user turns (<4, noise filter)" in log_text, log_text
 
 
 @pytest.mark.local

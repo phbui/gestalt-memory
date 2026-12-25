@@ -2,8 +2,8 @@
 """ui_test_files.py: print the test files that hold a browser test, one per line. The `ui` job of ci.yaml runs exactly these.
 
 A file is chosen by what it holds, not by its name. The job used to run tests/test_monitor_ui_*.py, so the 53 browser tests that
-later rounds put in test_r15_ui_ops.py to test_r21_ui.py ran in no gate (round 22, TESTS 2). tests/test_suite_floor.py fails when
-a collected browser test sits in a file that this list lacks. Exit 1 when the list is empty.
+later rounds put in test_r15_ui_ops.py to test_r21_ui.py ran in no gate (round 22, TESTS 2). tests/conftest.py fails a
+browser test that sits in a file this list lacks. Exit 1 when the list is empty.
 """
 from __future__ import annotations
 

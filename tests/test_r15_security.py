@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from guard_run import run_guard
 from settle import until
 
 TESTS = Path(__file__).resolve().parent
@@ -194,9 +195,7 @@ def _guard(tmp_path, cmd, host="hub"):
     (home / "bin" / "tmux").chmod(0o755)
     env = {"PATH": "%s:%s" % (home / "bin", os.environ["PATH"]), "HOME": str(home), "GESTALT_STATE_DIR": str(home / "state"),
            "FLEET_HUB_NAME": "hub", "CLAUDE_PROJECT_DIR": str(home), "FLEET_HOST": host}
-    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": str(home)})
-    p = subprocess.run(["bash", str(BASH_GUARD)], input=payload, capture_output=True, text=True, env=env, cwd=str(home), timeout=30)
-    return '"deny"' in p.stdout, p.stdout
+    return run_guard(BASH_GUARD, {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": str(home)}, env=env, cwd=str(home))
 
 
 GUARD_DENY = [

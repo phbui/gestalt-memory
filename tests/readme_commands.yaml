@@ -1,0 +1,51 @@
+# Every command in README.md, and where tests/test_readme_commands.py runs it. A README command that is missing here fails the test.
+#
+#   in: <group>          The commands of one group run in this order, in one shell and one empty home folder.
+#   ci_job: <job>        Another job of the public ci.yaml runs the command. `as` is the text of it there.
+#   not_in_ci: <reason>  Nothing runs it on a push.
+#   expect: <regex>      What the output must hold. The exit code must be 0 in any case.
+groups:
+  machine: {tools: [uv, claude, git]}
+  pipx: {tools: [pipx]}
+  clone: {tools: [git, python3], linux_only: "Every test of a clone runs on Linux, because its hooks and scripts are used there."}
+  links: {tools: [git]}
+  models: {tools: [uv], gpu: "The install and the embedding model take 3.2 GB, so this group runs by hand before a release that changes it."}
+
+commands:
+  - {run: "uv tool install gestalt-memory", in: machine}
+  - {run: "gestalt-memory --help", in: machine, expect: "search[\\s\\S]*index[\\s\\S]*serve[\\s\\S]*hook[\\s\\S]*bench[\\s\\S]*doctor"}
+  - {run: "gestalt-memory search --help", in: machine, expect: "--notes[\\s\\S]*--semantic"}
+  - {run: 'gestalt-memory search --sample -n 2 "why use ranks instead of scores"', in: machine}  # the test compares it with the block in the README
+  - {run: 'gestalt-memory search --notes ~/notes "your question"', in: machine, expect: "(?m)^1\\. [\\w/-]+\\.md > \\S"}
+  - {run: "gestalt-memory doctor --notes ~/notes", in: machine, expect: "(?m)^OK$"}
+  - {run: "gestalt-memory index --notes ~/notes", in: machine}
+  - {run: "gestalt-memory serve --notes /path/to/notes", in: machine}  # its input is empty, so the server starts and ends
+  - {run: "claude mcp add --scope user gestalt-memory -- gestalt-memory serve --notes ~/notes", in: machine, expect: "Added"}
+  - {run: "claude mcp get gestalt-memory", in: machine, expect: "Connected"}
+  - {run: 'claude plugin install gestalt-memory --marketplace phbui/gestalt-memory --config notes_dir="$HOME/notes"', in: machine, expect: "(?i)installed"}
+
+  - {run: "pipx install gestalt-memory", in: pipx, expect: "gestalt-memory"}
+
+  - {run: "git clone https://github.com/phbui/gestalt-memory", in: clone}
+  - {run: "cd gestalt-memory", in: clone}
+  - {run: "python3 -m venv .venv && . .venv/bin/activate", in: clone}
+  - {run: "pip install --index-url https://download.pytorch.org/whl/cpu torch", in: clone}
+  - {run: "pip install -r tools/requirements.txt pytest", in: clone}
+  - {run: 'export GESTALT_PYTHON="$(which python3)"', in: clone}
+  - {run: "python3 tools/gestalt-index-builder.py --fts-only", in: clone}
+  - {run: 'bash tools/gestalt search "merge two ranked lists"', in: clone, expect: "sample-rank-fusion"}
+  - {run: "python3 evals/retrieval/run_retrieval_evals.py --mode fts", in: clone, expect: "must not be banked[\\s\\S]*recall@1[\\s\\S]*MRR"}
+  - {run: "python3 -m pytest tests -q", ci_job: unit, as: "python -m pytest tests/ -q"}
+  - {run: "mkdir -p .claude", in: links}
+  - {run: "ln -s /path/to/gestalt-memory/claude-tree/hooks .claude/hooks", in: links}
+  - {run: "ln -s /path/to/gestalt-memory/claude-tree/rules .claude/rules", in: links}
+  - {run: "ln -s /path/to/gestalt-memory/claude-tree/skills .claude/skills", in: links}
+  - {run: "ln -s /path/to/gestalt-memory/claude-tree/settings.json .claude/settings.json", in: links}
+
+  - {run: "uv tool install --torch-backend cpu 'gestalt-memory[semantic]'", in: models}
+  - {run: "gestalt-memory index --notes ~/notes --semantic --download", in: models, expect: "Built: \\d+ notes"}
+  - {run: 'gestalt-memory search --notes ~/notes --semantic "your question"', in: models, expect: "(?m)^1\\. [\\w/-]+\\.md > \\S"}
+
+  - {run: "uvx --from 'gestalt-memory[bench]' gestalt-memory bench --out beir-repro", not_in_ci: "It needs a CUDA GPU and downloads three datasets and two models."}
+  - {run: "python3 evals/retrieval/check_env.py", not_in_ci: "It checks for a CUDA GPU, and it needs the benchmark requirements."}
+  - {run: "python3 evals/retrieval/reproduce.py --out out/beir-repro", not_in_ci: "It needs a CUDA GPU and downloads three datasets and two models."}

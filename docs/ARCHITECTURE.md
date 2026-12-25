@@ -36,7 +36,23 @@ flowchart TB
   G --> F
 ```
 
-Knowledge is plain Markdown under `knowledge/`. Search is one SQLite file and two programs that read it. The agent layer is the set of files Claude Code or Cursor loads. The memory services are optional containers that remember across sessions.
+The diagram shows a clone. Knowledge is plain Markdown under `knowledge/`. Search is one SQLite file and two programs that read it. The agent layer is the set of files Claude Code or Cursor loads. The memory services are optional containers that remember across sessions.
+
+## The package and the plugin
+
+```mermaid
+flowchart LR
+  N["your notes folder<br/>read only"] --> C["gestalt-memory<br/>search, index, serve, hook, bench, doctor"]
+  C --> DB[("cache folder<br/>keyword/gestalt.db<br/>vector/gestalt.db")]
+  DB --> C
+  C -->|"serve, over stdio"| A["Claude Code<br/>or another MCP client"]
+  P["plugin/<br/>its own copy of the package"] -->|"starts the server"| A
+  P -.->|"prompt hook, off by default"| A
+```
+
+The `gestalt-memory` package on PyPI holds the search part and the benchmark. It holds no rules, skills, safety hooks or memory services. `tools/gestalt_core/cli.py` sets the environment for one notes folder and then loads the same index builder, ranking code and MCP server that a clone runs. In this mode every `*.md` file in the folder and its subfolders is an entry, the server offers `gestalt_search` and `gestalt_read` only, and the index goes to a cache folder that is named after the notes folder. The keyword index and the vector index are separate files, so a keyword refresh never removes the vectors.
+
+The plugin in `plugin/` starts that server for Claude Code through uv. `plugin/lib/` is a copy of the package at the same commit, and `plugin/uv.lock` pins every library. Its prompt hook ends at once unless the option `inject_notes` is on. `.claude-plugin/marketplace.json` lists the plugin and points at the `release` branch, which moves with each release.
 
 ## An entry
 

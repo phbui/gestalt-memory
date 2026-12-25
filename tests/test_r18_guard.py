@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from guard_run import run_guard
 from test_r16_guard import BASH_GUARD, FILES_GUARD, _guard
 
 
@@ -24,17 +25,14 @@ def _guard_env(tmp_path, cmd, **extra):
     env = {"PATH": "%s:%s" % (home / "bin", os.environ["PATH"]), "HOME": str(home), "GESTALT_STATE_DIR": str(home / "state"),
            "FLEET_HUB_NAME": "hub", "CLAUDE_PROJECT_DIR": str(home), "FLEET_HOST": "hub"}
     env.update({k: v.replace("{home}", str(home)) for k, v in extra.items()})
-    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd.replace("{home}", str(home))}, "cwd": str(home)})
-    p = subprocess.run(["bash", str(BASH_GUARD)], input=payload, capture_output=True, text=True, env=env, cwd=str(home), timeout=60)
-    return '"deny"' in p.stdout, p.stdout
+    return run_guard(BASH_GUARD, {"tool_name": "Bash", "tool_input": {"command": cmd.replace("{home}", str(home))}, "cwd": str(home)},
+                     env=env, cwd=str(home))
 
 
 def _files(path, content, home, **extra):
     env = {"PATH": os.environ["PATH"], "HOME": str(home)}
     env.update(extra)
-    payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": path, "content": content}})
-    p = subprocess.run(["bash", str(FILES_GUARD)], input=payload, capture_output=True, text=True, env=env, timeout=30)
-    return '"deny"' in p.stdout, p.stdout
+    return run_guard(FILES_GUARD, {"tool_name": "Write", "tool_input": {"file_path": path, "content": content}}, env=env)
 
 
 # ---- R17V-004: hookless claude (r17/VERIFY.md V4) ----------------------------------------------------------------------

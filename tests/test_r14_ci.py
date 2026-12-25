@@ -67,14 +67,59 @@ def test_ci_runs_on_main_pushes_and_main_prs_and_skips_corpus_only_pushes():
     assert set(on) == {"push", "pull_request", "workflow_dispatch"}
 
 
+def _pytest_steps() -> dict:
+    return {job: s for job, spec in _wf()["jobs"].items() for s in spec["steps"] if "-m pytest" in s.get("run", "")}
+
+
 @__import__("pytest").mark.skip(reason="needs a file that the public tree does not hold")
-def test_unit_job_coverage_floor_is_ratcheted_to_60_and_lists_skip_reasons():
-    """R13V-031: the floor sat at 35 under a measured 63.20%. R13V-032: -rs names every skip, so a skip gap between the hub
-    and GitHub can be read off the two logs."""
-    run = [s["run"] for s in _wf()["jobs"]["unit"]["steps"] if "pytest" in s.get("run", "")][0]
-    floor = int(run.split("--cov-fail-under=")[1].split()[0])
-    assert floor >= 60, run
-    assert " -rs " in f" {run} ", run
+def test_the_coverage_floor_is_judged_on_both_unit_parts_and_is_65():
+    """R13V-031: the floor sat at 35 under a measured 63.20%, and at 60 under 66.09% on 2026-12-24."""
+    jobs = _wf()["jobs"]
+    run = [s["run"] for s in jobs["coverage"]["steps"] if "coverage report" in s.get("run", "")][0]
+    assert int(run.split("--fail-under=")[1].split()[0]) >= 65, run
+    assert "coverage combine unit-1.cov unit-2.cov" in run and {"unit-1", "unit-2"} <= set(jobs["coverage"]["needs"])
+    for n in "12":
+        part = _pytest_steps()["unit-" + n]["run"]
+        assert "--cov=tools" in part and f"mv .coverage unit-{n}.cov" in part, part
+
+
+@__import__("pytest").mark.skip(reason="needs a file that the public tree does not hold")
+def test_the_logs_name_every_skip_every_failure_and_a_hung_test():
+    """R13V-032: -rs names every skip. With it alone the last lines named no failed test, on at least four red runs before 2026-12-24."""
+    import configparser
+    steps = _pytest_steps()
+    assert {"unit-1", "unit-2", "ui"} <= set(steps)
+    assert all(" -rsfE " in steps[j]["run"] for j in ("unit-1", "unit-2", "ui")), steps
+    ini = configparser.ConfigParser()
+    ini.read(REPO / "pytest.ini")
+    assert ini["pytest"]["faulthandler_timeout"] == "300"
+
+
+def test_a_hung_test_is_named_in_the_log(tmp_path):
+    r = _child_pytest(tmp_path, "import time\n\ndef test_hangs():\n    time.sleep(3)\n", "test_child.py", None, "-o", "faulthandler_timeout=1")
+    assert "in test_hangs" in r.stdout + r.stderr, r.stdout[-1500:] + r.stderr[-1500:]
+
+
+@__import__("pytest").mark.skip(reason="needs a file that the public tree does not hold")
+def test_every_download_in_the_workflows_retries():
+    import re
+    core = CI.with_name("publish-core.yaml")
+    lines = [ln for wf in [CI, *([core] if core.exists() else [])] for ln in wf.read_text().splitlines() if not ln.strip().startswith("#")]
+    curls, apts = [ln for ln in lines if "curl " in ln], [c for ln in lines for c in re.findall(r"apt-get [^;&]*", ln)]
+    assert curls and all("--retry 5 --retry-all-errors" in ln for ln in curls), curls
+    assert apts and all("Acquire::Retries=3" in c for c in apts), apts
+    assert all("for try in 1 2 3" in ln for ln in lines if "playwright install" in ln)
+
+
+@__import__("pytest").mark.skip(reason="needs a file that the public tree does not hold")
+def test_the_unit_parts_install_a_broker_on_github_and_never_on_a_seat():
+    """45 results on purge, access rules and revert skipped on GitHub until 2026-12-24, because the image has no mosquitto."""
+    for job in ("unit-1", "unit-2"):
+        run = [s["run"] for s in _wf()["jobs"][job]["steps"] if "pip install" in s.get("run", "")][0]
+        head, _, _ = run.partition("python -m pip")
+        assert 'if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && ! command -v mosquitto' in head and "disable --now mosquitto" in head, run
+        assert "install -y -q mosquitto mosquitto-clients xxd" in head, run
+        assert all(ln.startswith("  ") for ln in head.splitlines() if "sudo" in ln), "sudo outside the guard: " + run
 
 
 @__import__("pytest").mark.skip(reason="needs a file that the public tree does not hold")

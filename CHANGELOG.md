@@ -2,6 +2,20 @@
 
 All notable changes to this repository. The version in `VERSION` and in `CITATION.cff` match the newest entry here.
 
+## 0.2.0, 2026-12-24
+
+The first version on PyPI. The project is now named `gestalt-memory`.
+
+- A package and a command, `gestalt-memory`, with six subcommands: `search`, `index`, `serve`, `hook`, `bench` and `doctor`. The plain install holds keyword search and the MCP server and needs one library, `mcp`. The extras `semantic` and `bench` add vector search and the benchmark.
+- Search over any folder of Markdown notes and its subfolders, with `--notes` or `GESTALT_NOTES`. The index stays in the cache folder, and the command never writes to the notes folder.
+- A search never downloads a model. `index --download` and `bench` do, and without `--download` the command names the missing model, its size and its licence.
+- A Claude Code plugin with the two tools `gestalt_search` and `gestalt_read`, and a prompt hook that adds up to three matching sections. The hook is off by default, in the plugin and in the package.
+- In a clone, the prompt hook searches the notes only with `GESTALT_HOOK_LINKS=on`.
+- An index is rebuilt when a note is deleted or renamed. A note that is not valid UTF-8 is indexed with a warning that names it.
+- An entry for the MCP registry in `server.json`, and a release workflow that publishes a new version after every check has passed.
+- Every command in the README is listed in `tests/readme_commands.yaml` with the place where the tests run it, or with the reason why they do not.
+- The ranking code matches the hashes stored with the benchmark numbers of 0.1.0, so those numbers stand.
+
 ## 0.1.0, 2026-10-12
 
 First public release.

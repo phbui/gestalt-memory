@@ -1,5 +1,7 @@
 # gestalt-memory
 
+<!-- mcp-name: io.github.phbui/gestalt-memory -->
+[![PyPI](https://img.shields.io/pypi/v/gestalt-memory.svg)](https://pypi.org/project/gestalt-memory/)
 [![CI](https://github.com/phbui/gestalt-memory/actions/workflows/ci.yaml/badge.svg)](https://github.com/phbui/gestalt-memory/actions/workflows/ci.yaml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](#install)
@@ -8,13 +10,13 @@
 [![BEIR NFCorpus nDCG@10 0.422](https://img.shields.io/badge/NFCorpus_nDCG%4010-0.422-brightgreen.svg)](evals/retrieval/BENCHMARKS.md)
 [![BEIR FiQA nDCG@10 0.572](https://img.shields.io/badge/FiQA_nDCG%4010-0.572-brightgreen.svg)](evals/retrieval/BENCHMARKS.md)
 
-**Local search over your Markdown notes for Claude Code and Cursor (re-runnable BEIR benchmarks included).** Notes in, the right section back at the right moment. A stella_en_400M_v5 dense leg in SQLite with sqlite-vec, full-text BM25 as the lexical fallback, an optional cross-encoder rerank blended with the dense order, and hooks that load a memory block at session start and can point each prompt at matching notes. Search runs on your machine and needs no API key. The models download from Hugging Face on first use. When a Letta server runs on localhost, the stop hook sends it session text, and Letta forwards that text to the model its agent is configured with.
+**Local search over your Markdown notes for Claude Code and Cursor (re-runnable BEIR benchmarks included).** Notes in, the right section back at the right moment. A stella_en_400M_v5 dense leg in SQLite with sqlite-vec, full-text BM25 as the lexical fallback, an optional cross-encoder rerank blended with the dense order, and hooks that load a memory block at session start and can point each prompt at matching notes. Search runs on your machine and needs no API key. The optional models download from Hugging Face. When a Letta server runs on localhost, the stop hook of a clone sends it session text, and Letta forwards that text to the model its agent is configured with.
 
 A gestalt is a whole whose meaning exceeds the sum of its parts. Scattered notes become a gestalt when a system recalls the right note at the right moment, so that each session of a coding agent starts with everything the previous sessions learned. I built it for my own work and I use it every day for personal, school, and research related thinking.
 
 ![Search quality on SciFact, NFCorpus and FiQA, nDCG@10 with 95% bootstrap intervals, for keyword search, gestalt's default search and gestalt with the reranker.](docs/benchmark-card.png)
 
-On three public BEIR benchmarks the shipped pipeline scores 0.794 nDCG@10 on SciFact, 0.422 on NFCorpus and 0.572 on FiQA. The dense leg alone, which runs on a CPU, scores 0.780, 0.414 and 0.554, and keyword search scores 0.682, 0.322 and 0.248. One command reruns the table. The intervals, the tests and the comparison with released systems are in [Benchmarks](#benchmarks).
+On three public BEIR benchmarks the ranking code, with its reranker, scores 0.794 nDCG@10 on SciFact, 0.422 on NFCorpus and 0.572 on FiQA. The dense leg alone, which runs on a CPU, scores 0.780, 0.414 and 0.554, and keyword search, which is what a new install runs, scores 0.682, 0.322 and 0.248. The settings were chosen on these same three benchmarks, so the scores are optimistic. One command reruns the table on a CUDA GPU. Another notes tool, [claude-note](https://github.com/crimeacs/claude-note), publishes SciFact and NFCorpus scores as well. The intervals, the tests and the comparison with released systems are in [Benchmarks](#benchmarks).
 
 ![The graph view of the Obsidian vault gestalt searches: about a thousand notes, a few dense clusters and a wide ring of loose ones.](docs/obsidian-graph.png)
 
@@ -26,19 +28,20 @@ A coding agent forgets what it learned when the session ends. A memory file carr
 
 ## Features
 
+- **Any folder of notes**: `gestalt-memory search --notes ~/notes "your question"` searches a folder and its subfolders. The index stays in your cache folder and the notes are never changed.
 - **Dense search** over your notes: stella_en_400M_v5 vectors in sqlite-vec, with FTS5 BM25 as the lexical leg for a machine without the model, in one SQLite file. No service to run.
 - **Optional reranking** with Qwen3-Reranker-0.6B at depth 40, blended half and half with the dense order, the headline configuration: 0.794 nDCG@10 on SciFact, 0.422 on NFCorpus and 0.572 on FiQA.
-- **Agent integration**: an MCP server (`gestalt_search`), session-start and per-prompt hooks, slash commands such as `/save` and `/learn`, for Claude Code and Cursor.
+- **Agent integration**: an MCP server with `gestalt_search` and `gestalt_read`, which one command connects to Claude Code. A clone also holds session-start and per-prompt hooks and slash commands such as `/save` and `/learn`.
 - **Honest measurement**: bootstrap intervals, paired permutation tests, sealed held-out sets, a release gate that ties every published number to the hashes of the code that produced it, and `reproduce.py`, which rebuilds the headline table and checks every cell.
 - **Runs on a laptop**: the lexical leg needs no model. The dense leg runs on a CPU. On one laptop GPU its median query time is 38 ms on SciFact and 27 ms on NFCorpus. The worst case is FiQA at 126 ms, the largest set with 57,638 documents. The runs used a GPU duty cycle of 0.3, as `docs/measured-systems.json` records. The reranked pipeline needs that GPU and peaks at about 3.5 GB of VRAM.
 - **Knobs for the long tail**: abstention from a calibrated reranker score, wikilink expansion, supersession and freshness demotion, all off by default.
 
 ```mermaid
 flowchart LR
-  N["knowledge/*.md<br/>one note per file"] --> B["index builder<br/>split at headings, embed"]
+  N["your notes, *.md<br/>one note per file"] --> B["index builder<br/>split at headings, embed"]
   B --> I[("SQLite index<br/>FTS5 + vectors")]
   I --> M["MCP server<br/>gestalt_search"]
-  M --> A["Claude Code / Cursor"]
+  M --> A["Claude Code"]
   H["hooks"] --> A
   I --> H
   A -->|"/save, /learn"| N
@@ -47,6 +50,82 @@ flowchart LR
 ## Install
 
 Python 3.11 or newer is required. Lexical search needs neither a model nor a GPU.
+
+```
+uv tool install gestalt-memory
+```
+
+`pipx install gestalt-memory` does the same. Both install keyword search and the MCP server.
+
+## Quick start
+
+```
+gestalt-memory search --sample -n 2 "why use ranks instead of scores"
+```
+
+```text
+1. sample-rank-fusion.md > Why ranks and not scores
+   Keyword scores and vector distances live on different scales and drift as the corpus grows. ...
+2. sample-rank-fusion.md > Formula
+   A document scores the sum, over every list that contains it, of one divided by the constant K ...
+```
+
+`--sample` searches five synthetic notes that ship with the package. Use `--notes` to search your own:
+
+```
+gestalt-memory search --notes ~/notes "your question"
+```
+
+The first search builds the index, and later searches refresh it when a note was added, changed or deleted. `gestalt-memory doctor --notes ~/notes` checks the setup and changes nothing.
+
+## Usage
+
+### Connect Claude Code
+
+```
+claude mcp add --scope user gestalt-memory -- gestalt-memory serve --notes ~/notes
+claude mcp get gestalt-memory
+```
+
+The first command registers the MCP server for all your projects, and the second shows whether it is connected. Then ask Claude something your notes answer. Any other MCP client can start the same server over stdio with `gestalt-memory serve --notes /path/to/notes`.
+
+The plugin is the other way to connect Claude Code. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/) on your path and replaces the two commands above:
+
+```
+claude plugin install gestalt-memory --marketplace phbui/gestalt-memory --config notes_dir="$HOME/notes"
+```
+
+The server builds its index at the first start, before it answers. Claude Code waits 30 seconds for a server to start, so for a folder of several thousand notes, run `gestalt-memory index --notes ~/notes` once beforehand or raise `MCP_TIMEOUT`.
+
+### Search by meaning
+
+```
+uv tool install --torch-backend cpu 'gestalt-memory[semantic]'   # drop --torch-backend cpu on a machine with a CUDA GPU
+gestalt-memory index --notes ~/notes --semantic --download
+gestalt-memory search --notes ~/notes --semantic "your question"
+```
+
+The extra takes about 1.5 GB with the CPU build of torch, and `--download` allows the 1.7 GB embedding model. Without `--download` the command prints the model's name, size and licence and stops. The model runs its own code, pinned to one revision, as [What the hooks do](#what-the-hooks-do) and `SECURITY.md` explain. Add `--semantic` to `serve` to give Claude Code the same search. `--rerank` on `index` and `search` adds the reranker, a further 1.2 GB, and needs a GPU.
+
+### Add notes to each prompt
+
+This is off unless you turn it on. When it is on, each prompt is searched against your notes, and up to three matching sections, at most 1,500 characters, are added for Claude. The hook needs an index, which the first search or the server builds. To turn it on, add this hook to `~/.claude/settings.json`. To turn it off, remove it.
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "gestalt-memory hook --notes ~/notes", "timeout": 5 }] }
+    ]
+  }
+}
+```
+
+With the plugin, run `/plugin configure gestalt-memory` in Claude Code and switch the option on or off there.
+
+### Work from a clone
+
+A clone holds more than the package: the tests, every benchmark harness, and the hooks, rules and skills for Claude Code.
 
 ```
 git clone https://github.com/phbui/gestalt-memory
@@ -146,7 +225,13 @@ The second chart is the same machine for every row, so the latencies compare. It
 
 ### Reproduce
 
-`evals/retrieval/BENCHMARKS.md` is the full guide. It gives the install, the smoke, standard and full commands for BEIR, MTEB, LongMemEval and LoCoMo, how to resume and shard a run, the disk and GPU cost, and the licence of every dataset. One command rebuilds the headline table from the stored summary and checks every cell:
+`evals/retrieval/BENCHMARKS.md` is the full guide. It gives the install, the smoke, standard and full commands for BEIR, MTEB, LongMemEval and LoCoMo, how to resume and shard a run, the disk and GPU cost, and the licence of every dataset. One command rebuilds the headline table from the stored summary and checks every cell. It needs a CUDA GPU:
+
+```
+uvx --from 'gestalt-memory[bench]' gestalt-memory bench --out beir-repro
+```
+
+In a clone, with the benchmark requirements installed, the same run is two commands:
 
 ```
 python3 evals/retrieval/check_env.py
@@ -157,7 +242,7 @@ Add `--smoke` for a 200-document run that proves the code works, and `--fast` to
 
 ## What it is not
 
-It is not a hosted service and it has no cloud. It does not write extracted facts into your notes. Every write goes to an inbox a person reviews. It is not a leaderboard entry. The numbers above cover three public datasets, and a bigger embedder beats the dense leg. The comparisons stop where the reruns stop. The benchmark pipeline downloads datasets with their own terms, and some of them, NFCorpus and LoCoMo among them, allow academic or non-commercial use only. The code is Apache-2.0. The pipeline as a whole is not a commercial-use claim, and `THIRD-PARTY-NOTICES.md` lists each dataset's terms.
+It is not a hosted service and it has no cloud. It has not been shown to make an agent's answers better, because the benchmarks measure search alone. It does not write extracted facts into your notes. Every write goes to an inbox a person reviews. It is not a leaderboard entry. The numbers above cover three public datasets, and a bigger embedder beats the dense leg. The comparisons stop where the reruns stop. The benchmark pipeline downloads datasets with their own terms, and some of them, NFCorpus and LoCoMo among them, allow academic or non-commercial use only. The code is Apache-2.0. The pipeline as a whole is not a commercial-use claim, and `THIRD-PARTY-NOTICES.md` lists each dataset's terms.
 
 ## What ships on, and what you opt in to
 
@@ -167,8 +252,8 @@ The defaults are what the headline table measures. Each row says why the setting
 |---|---|---|
 | Embedder | stella_en_400M_v5, unit vectors, float32 | The best dense leg under a billion parameters the model zoo in `evals/zoo/` measured on the same queries: 0.780 on SciFact, where the next embedder under a billion parameters scored 0.768. |
 | Fusion | the dense order, no lexical vote | Under stella the dense leg alone beat the RRF hybrid on all three sets. The lexical leg answers only where the dense leg has nothing. |
-| Reranker | off, `GESTALT_RERANK=on` to use it | It needs a GPU. It gained on all three sets, and the gain clears p 0.05 on FiQA only, so a laptop without it loses little. |
-| Search mode | `fts`, `GESTALT_SEARCH_MODE=hybrid` for the dense leg | Off, the MCP server holds no model in memory. On, the dense leg loads once and unloads after ten idle minutes. |
+| Reranker | off, `--rerank` or `GESTALT_RERANK=on` to use it | It needs a GPU. It gained on all three sets, and the gain clears p 0.05 on FiQA only, so a laptop without it loses little. |
+| Search mode | `fts`, `--semantic` or `GESTALT_SEARCH_MODE=hybrid` for the dense leg | Off, the MCP server holds no model in memory. On, the dense leg loads once and unloads after ten idle minutes. |
 | Embedder precision | float32, `GESTALT_EMBED_DTYPE=float16` to halve it | float16 moves every public number by at most 0.0003 and runs about three times faster. It is opt-in so the stored numbers stay the float32 ones. |
 | 4B reranker | `GESTALT_RERANK_MODEL=qwen3-4b GESTALT_RERANK_DEPTH=20` | About a point and a half more on every set at two to three times the latency and 11 GB of VRAM. |
 | Abstention | off, `GESTALT_ABSTAIN=on` | No single score separated answerable from unanswerable queries on every set. The reranker's top score works on SciFact and FiQA and not on NFCorpus, so no threshold ships. `evals/retrieval/CALIBRATION.md` has the tool. |
@@ -177,7 +262,7 @@ The defaults are what the headline table measures. Each row says why the setting
 
 ## Models
 
-Every model is open weights. Each downloads from Hugging Face on first use, pinned to one revision in `tools/gestalt_embed_config.py` and `tools/gestalt_rank.py`, and runs on your machine. None is trained or tuned here. The weights are used as published.
+Every model is open weights. The command downloads a model only with `index --download` or `bench`. In a clone a model downloads from Hugging Face on first use. Each is pinned to one revision in `tools/gestalt_embed_config.py` and `tools/gestalt_rank.py` and runs on your machine. None is trained or tuned here. The weights are used as published.
 
 | Role | Model | Parameters | Download | Licence | Runs on |
 |---|---|---|---|---|---|
@@ -206,7 +291,7 @@ flowchart TD
   R --> O["top k sections<br/>slug, heading, block id, snippet"]
 ```
 
-Each `*.md` file in `knowledge/` is one entry. The index builder splits every entry at its `##` headings, and a heading may carry a block id such as `^overview`, so a search result points at a section rather than a file.
+Each `*.md` file in the notes folder and its subfolders is one entry. In a clone the folder is `knowledge/`, without subfolders. The index builder splits every entry at its `##` headings, and a heading may carry a block id such as `^overview`, so a search result points at a section rather than a file.
 
 A query runs two retrievals. A nearest-neighbour search over 1024-dimension unit vectors from stella_en_400M_v5, stored with sqlite-vec, matches meaning. SQLite FTS5 with the porter tokenizer matches terms. Under the shipped profile the fusion is convex at alpha 0 with the tmin floor: the dense order stands, and a lexical-only hit scores 0, below every dense hit, so the lexical leg answers only where the dense leg has nothing. Reciprocal rank fusion at K=60 is the fusion of the `nomic` profile and remains a knob. The fused score carries no absolute meaning, so no threshold is applied to it.
 
@@ -243,7 +328,7 @@ Hooks live in `claude-tree/hooks/` and are registered in `claude-tree/settings.j
 
 ### What the hooks do
 
-The hooks act without confirmation, so their effects are stated here before installation.
+These hooks come with a clone. Installing the package registers none of them. They act without confirmation, so their effects are stated here before installation.
 
 The session-start hook rebuilds the search index in the background whenever the index is older than the notes. That rebuild downloads the embedding model from Hugging Face and embeds every note. The default embedder ships its own modelling code in its model repository, and loading it executes that code, pinned to one revision. `GESTALT_TRUST_REMOTE_CODE=0` forbids remote code, and the default profile then does not load. The `nomic` profile needs no remote code on transformers 5.5 or later. The default is `auto`. Exporting `GESTALT_INDEX_BUILD_ROLE=hub` in the environment that launches Claude Code keeps the automatic rebuild lexical-only, and `tools/gestalt-index-builder.py` builds vectors on demand.
 
@@ -257,7 +342,7 @@ The audit hook appends every shell command the agent runs to `~/.claude/audit.lo
 
 The safety hooks block destructive shell commands and edits to the hooks themselves.
 
-Hybrid search runs only when `GESTALT_SEARCH_MODE=hybrid` is set. Otherwise the MCP server uses the lexical leg, which holds no model in memory. With `GESTALT_HUB_MCP_URL` set, semantic searches are relayed to that URL instead of running locally. The default is empty.
+Hybrid search runs only with `--semantic` or when `GESTALT_SEARCH_MODE=hybrid` is set. Otherwise the MCP server uses the lexical leg, which holds no model in memory. With `GESTALT_HUB_MCP_URL` set, semantic searches are relayed to that URL instead of running locally. The default is empty.
 
 ## Security
 
@@ -265,17 +350,19 @@ Read `SECURITY.md` before installing the hooks. The short form: notes are an inp
 
 ## Configuration
 
-Every setting is an environment variable. A variable you leave unset keeps its default. A value the code does not recognise logs one line on stderr and falls back to the default.
+The command's flags cover the common settings. `gestalt-memory --help` lists the subcommands, and each subcommand lists its own flags, as in `gestalt-memory search --help`. Every other setting is an environment variable. A variable you leave unset keeps its default. A value the code does not recognise logs one line on stderr and falls back to the default.
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `GESTALT_NOTES` | unset | The notes folder for the `gestalt-memory` command when `--notes` is absent. |
+| `GESTALT_HITS_LOG` | off in the command, `~/.claude/gestalt/retrieval-hits.jsonl` in a clone | Where search queries and the notes they returned are logged on your machine. `off` stops it. |
 | `GESTALT_SEARCH_MODE` | `fts` | `hybrid` loads the embedding model. `fts` searches the lexical leg only. On a machine that names a fleet hub, `GESTALT_LEAF_LOCAL_MODEL=1` is needed as well, because fleet laptops relay semantic searches instead of loading a model. |
 | `GESTALT_HUB_MCP_URL` | empty | Relay semantic searches to this MCP URL instead of loading a model locally. |
 | `GESTALT_MODEL_IDLE_S` | `600` | Seconds without a hybrid search before the server unloads the model. `0` keeps it. |
 | `GESTALT_INDEX_BUILD_ROLE` | unset | `hub` means another machine builds the vectors, so the automatic rebuild here stays lexical-only. |
 | `GESTALT_HOOK_LINKS` | `off` | `on` makes the prompt hook search each prompt and add links to matching note sections. |
 | `GESTALT_PYTHON` | `python3` | The interpreter the git hook uses to run the index builder. |
-| `GESTALT_SEARCH_DIR` | `<repo>/.search` | The directory that holds `gestalt.db`. |
+| `GESTALT_SEARCH_DIR` | a cache folder for the command, `<repo>/.search` in a clone | The directory that holds `gestalt.db`. The command keeps it in a subfolder, `keyword` or `vector`. |
 | `GESTALT_EMBED_PROFILE` | `stella-400m` | `stella-400m`, `nomic` or `qwen3-4b`. A profile sets the model and its fusion and reranker defaults. A change re-embeds the whole corpus. |
 | `GESTALT_EMBED_DEVICE` | `cpu` | The device the embedding model runs on. |
 | `GESTALT_EMBED_DTYPE` | the profile's own | `float32`, `float16` or `bfloat16`. The weights load in this precision. The float16 stack matches float32 within 0.0003 nDCG on every public number. |
@@ -337,17 +424,23 @@ A note may carry `supersedes: [slug]`, `superseded_by: slug` and `valid_until: Y
 |---|---|
 | `claude-tree/` | Rules, skills, agents, references and hooks for Claude Code |
 | `.cursor/` | The same, generated for Cursor |
-| `tools/` | Index builder, MCP server, command-line search, Graphiti sync |
+| `pyproject.toml` | The `gestalt-memory` package |
+| `plugin/`, `.claude-plugin/` | The Claude Code plugin and the marketplace file that lists it |
+| `tools/` | Index builder, MCP server, the `gestalt-memory` command, Graphiti sync |
 | `evals/retrieval/` | The BEIR, MTEB and golden-set harnesses, `reproduce.py`, calibration, the held-out tools and the stored results |
 | `evals/zoo/` | One result schema and cost block to compare gestalt with other retrievers on the same queries. See its README |
 | `evals/memory/` | LongMemEval and LoCoMo retrieval |
 | `evals/` | Skill eval configs and `run_evals.py` |
 | `tests/` | The test suite |
 | `docs/` | Architecture and design documents |
-| `knowledge/` | Your notes, shipped with five synthetic samples |
+| `knowledge/` | Five synthetic sample notes. In a clone, your notes go here |
+
+## Contributing
+
+`CONTRIBUTING.md` says how to send a change and how the repository is produced. Issues and pull requests are welcome.
 
 ## Licence and citation
 
-Apache-2.0, in `LICENSE`. The benchmark datasets retain their own licences and are downloaded at run time, never stored here. `CITATION.cff` gives the citation for this software, and `CHANGELOG.md` and `VERSION` track releases. `CONTRIBUTING.md` says how to send a change and how the repository is produced.
+Apache-2.0, in `LICENSE`. The benchmark datasets retain their own licences and are downloaded at run time, never stored here. `CITATION.cff` gives the citation for this software, and `CHANGELOG.md` and `VERSION` track releases. Releases are archived on Zenodo. The DOI [10.5281/zenodo.23324594](https://doi.org/10.5281/zenodo.23324594) always resolves to the newest archived release, and each archived release also has a DOI of its own.
 
 **AI assistance.** The code, the tests, the harnesses and most of the documentation were written with Claude Code, Anthropic's coding agent, with the author directing the work, reviewing the output and running the benchmarks. The author takes responsibility for every line. Papers that use this software state the same.

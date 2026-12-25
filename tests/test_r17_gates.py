@@ -11,13 +11,13 @@
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
+from guard_run import run_guard
 from settle import run_settled
 
 from test_r16_guard import FILES_GUARD, _guard
@@ -119,9 +119,8 @@ def test_plain_reads_and_own_senders_stay_allowed(tmp_path, cmd):
 
 @pytest.mark.parametrize("path,deny", [("/home/user/.claude/sessions/4242.json", True), ("/home/user/.claude/sessions-notes.md", False)])
 def test_the_files_guard_denies_a_session_file_write(path, deny):
-    payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": path, "content": "{}"}})
-    p = subprocess.run(["bash", str(FILES_GUARD)], input=payload, capture_output=True, text=True, timeout=30)
-    assert ('"deny"' in p.stdout) is deny, p.stdout
+    denied, out = run_guard(FILES_GUARD, {"tool_name": "Write", "tool_input": {"file_path": path, "content": "{}"}})
+    assert denied is deny, out
 
 
 # ---- fleet tv-pair -------------------------------------------------------------------------------------------------------

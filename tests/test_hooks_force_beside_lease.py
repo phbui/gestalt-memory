@@ -1,11 +1,10 @@
 """r22: `git push --force --force-with-lease` passed the guard, because the lease form was allowed before the --force deny ran."""
 from __future__ import annotations
 
-import json
-import subprocess
 from pathlib import Path
 
 import pytest
+from guard_run import run_guard
 
 GUARD = Path(__file__).resolve().parent.parent / "claude-tree" / "hooks" / "safety-guard-bash.sh"
 
@@ -23,6 +22,6 @@ GUARD = Path(__file__).resolve().parent.parent / "claude-tree" / "hooks" / "safe
     ("git push --force-with-lease origin feat && git clean -fd", True),
 ])
 def test_a_bare_force_beside_the_lease_is_denied(tmp_path, cmd, denied):
-    r = subprocess.run(["bash", str(GUARD)], input=json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": str(tmp_path)}),
-                       capture_output=True, text=True, env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"})
-    assert ('"deny"' in r.stdout) is denied, r.stdout + r.stderr
+    got, out = run_guard(GUARD, {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": str(tmp_path)},
+                         env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"})
+    assert got is denied, out

@@ -22,8 +22,9 @@
 #   - when pytest exits, every other process left in the pid namespace is a survivor: it is listed and the run is red. Ending
 #     the namespace then kills it, so a run never leaves a process behind.
 #
-# Green means: pytest returned 0, no worker went down, no escape, no survivor, and the result count (passed, failed, errors,
-# skipped, xfailed, xpassed) is at least the mode's floor in tools/ci/suite-floor.txt and at most 2% above it. A
+# Green means: pytest returned 0, no worker went down, no escape, no survivor, no test of the base commit is gone without a row in
+# tests/removed-tests.txt (tools/ci/test_ids.py, a full run only), no skip lacks an owner in tests/skip-owners.txt, and the result
+# count is at least --floor when that is given. The base is where the tree left origin/main, or its first parent on main itself. A
 # suite-known-failures.txt line whose test ran and passed is stale and makes the run red. KNOWN means all of that except that
 # pytest returned 1 and every failure is listed in tools/ci/suite-known-failures.txt. Anything else is RED. BLOCKED means the
 # run could not start (a locked tree, a patch that does not apply, the load never fell, no namespace support).
@@ -83,9 +84,7 @@ TS="$(date +%Y%m%d-%H%M%S)"
 [ -n "$OUT" ] || OUT="${TMPDIR:-/tmp}/suite-parallel/${SHA:0:8}-$MODE-$TS"
 mkdir -p "$OUT" || exit 2
 OUT="$(cd "$OUT" && pwd)"
-FLOOR_FILE="$SRC/tools/ci/suite-floor.txt"
 [ -n "$KNOWN" ] || KNOWN="$SRC/tools/ci/suite-known-failures.txt"
-if [ -z "$FLOOR" ]; then FLOOR="$(awk -v m="$MODE" '$1==m {print $2}' "$FLOOR_FILE" 2>/dev/null | tail -1)"; fi
 FLOOR="${FLOOR:-0}"
 RESULT="$OUT/result.txt"
 CHAIN_NOTE=""
@@ -263,7 +262,8 @@ OFFLINE=""; [ "$NET" = isolated ] && OFFLINE="export UV_OFFLINE=1 HF_HUB_OFFLINE
   echo '#!/bin/bash'
   echo "cd $(printf %q "$OUT/tree") || exit 95"
   echo "export PATH=$(printf %q "$PATH") FLEET_MQTT_PUB=/bin/true; $OFFLINE"
-  printf 'env -u TMUX -u TMUX_PANE GESTALT_ALL_PACKAGES=1 nice -n 15 uv run -q'; printf ' %q' "${WITH[@]}" pytest "${PYARGS[@]}"; echo
+  OWNERS=""; [ -f "$OUT/tree/tests/skip-owners.txt" ] && OWNERS="GESTALT_SKIP_OWNERS=suite:tests/skip-owners.txt "
+  printf 'env -u TMUX -u TMUX_PANE GESTALT_ALL_PACKAGES=1 %snice -n 15 uv run -q' "$OWNERS"; printf ' %q' "${WITH[@]}" pytest "${PYARGS[@]}"; echo
   echo 'rc=$?'
   echo "echo \$rc > $(printf %q "$OUT/rc")"
   # Survivors: every live process in this pid namespace but pid 1, this shell (pid 1 after the execs) and the scan itself.
@@ -351,6 +351,14 @@ for tc in root.iter("testcase"):
 PYEOF
 n_stale=$(grep -c . "$OUT/stale-known.txt" 2>/dev/null); n_stale=${n_stale:-0}
 
+# The tests of the base commit that this run did not hold. An explicit file or -k runs a part of the suite, so nothing is compared.
+n_gone=0
+BASE="$(git -C "$SRC" merge-base HEAD origin/main 2>/dev/null)"
+[ "$BASE" != "$SHA" ] || BASE="$(git -C "$SRC" rev-parse -q --verify HEAD^ 2>/dev/null)"
+if [ "${#EXTRA[@]}" = 0 ] && [ -n "$BASE" ] && [ -f "$SRC/tools/ci/test_ids.py" ] && [ -s "$OUT/junit.xml" ]; then
+  uv run -q --no-project "${WITH[@]}" python "$SRC/tools/ci/test_ids.py" --repo "$SRC" --base "$BASE" --ran "$OUT/junit.xml" > "$OUT/test-ids.txt" 2>&1; n_gone=$?
+fi
+
 why=()
 [ -n "$aborted" ] && why+=("aborted-$aborted")
 [ "$rc" = 124 ] && why+=("timeout(light lane 15 min)")
@@ -360,10 +368,9 @@ why=()
 [ "$escapes" -gt 0 ] && why+=("escapes=$escapes(tripwire.log)")
 [ "$survivors" -gt 0 ] && why+=("survivors=$survivors(survivors.txt)")
 [ "$total" -lt "$FLOOR" ] && why+=("count-below-floor($total<$FLOOR)")
-# A floor left far below the count lets that many tests drop out unseen (R12V-018: floor 6372, total 6547). Over 2% above it,
-# the run is red until the floor is raised to the count in the commit that adds the tests. tests/test_suite_floor.py compares the
-# exact count inside the run, so this margin is only for the results that a teardown error or a skipped module adds.
-[ "$FLOOR" -gt 0 ] && [ $((total * 100)) -gt $((FLOOR * 102)) ] && why+=("floor-stale($total>$FLOOR+2%: raise tools/ci/suite-floor.txt $MODE to $total, with tools/ci/suite_floor.py --set)")
+case "$n_gone" in 0) ;; 1) why+=("tests-gone(test-ids.txt)") ;; *) why+=("tests-not-compared(test-ids.txt)") ;; esac
+n_skip=$(grep -c '^SKIP WITHOUT OWNER ' "$OUT/run.log")
+[ "$n_skip" -gt 0 ] && why+=("skips-without-owner=$n_skip(run.log)")
 [ "$n_stale" -gt 0 ] && why+=("stale-known=$n_stale(stale-known.txt: delete the line, the test passes)")
 case "$rc" in 0) ;; 1) [ "$n_unknown" -gt 0 ] && why+=("unknown-failures=$n_unknown(unknown-failures.txt)") ;; *) why+=("pytest-rc=$rc") ;; esac
 verdict=GREEN; code=0

@@ -1,0 +1,17 @@
+{
+  "name": "phbui",
+  "description": "Search tools for Markdown notes",
+  "owner": { "name": "Phi Bui" },
+  "plugins": [
+    {
+      "name": "gestalt-memory",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/phbui/gestalt-memory.git",
+        "path": "plugin",
+        "ref": "release"
+      },
+      "description": "Search a folder of Markdown notes from Claude Code"
+    }
+  ]
+}

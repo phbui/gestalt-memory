@@ -1,0 +1,23 @@
+{
+  "name": "gestalt-memory",
+  "displayName": "gestalt-memory notes search",
+  "version": "0.2.0",
+  "description": "Search a folder of Markdown notes from Claude Code. Runs on your machine.",
+  "author": { "name": "Phi Bui" },
+  "repository": "https://github.com/phbui/gestalt-memory",
+  "license": "Apache-2.0",
+  "userConfig": {
+    "notes_dir": {
+      "type": "directory",
+      "title": "Notes folder",
+      "description": "The folder of Markdown notes to search. Subfolders are included.",
+      "required": true
+    },
+    "inject_notes": {
+      "type": "boolean",
+      "title": "Add matching notes to each prompt",
+      "description": "Off by default. When on, each prompt is searched against your notes and up to three matching sections are added for Claude.",
+      "default": false
+    }
+  }
+}

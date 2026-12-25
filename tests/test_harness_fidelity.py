@@ -66,7 +66,8 @@ def test_rrf_constant_matches(sources):
     assert gestalt_rank.RRF_K == 60
     assert re.search(r"K\s*=\s*gestalt_rank\.RRF_K", sources["server"]), "the server defines its own RRF constant"
     runner_k = re.search(r"K_RRF\s*=\s*(\d+|gestalt_rank\.RRF_K)", sources["runner"])
-    assert runner_k is None or runner_k.group(1) in ("60", "gestalt_rank.RRF_K"), "RRF constant drifted"
+    assert runner_k, "the runner has no K_RRF, so nothing here compares its constant"
+    assert runner_k.group(1) in ("60", "gestalt_rank.RRF_K"), "RRF constant drifted"
 
 
 def test_rrf_fuse_sums_reciprocal_ranks():

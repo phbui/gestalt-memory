@@ -12,10 +12,13 @@ import importlib.util
 import os
 import re
 import subprocess
+import sys
 import types
 from pathlib import Path
 
 import pytest
+import yaml
+from helpers import FakeInbox
 from settle import run_settled, until
 
 REPO = Path(__file__).resolve().parents[1]
@@ -38,6 +41,8 @@ SLEEPS_ALLOWED: dict[tuple[str, str], str] = {
 
 def _bare_sleeps(source: str) -> list[tuple[str, int]]:
     """(function, line) of each time.sleep or Playwright wait_for_timeout call outside a loop and outside a stub that a test hands to the code under test."""
+    if "sleep" not in source and "wait_for_timeout" not in source:
+        return []  # no such call, so no need to parse
     tree, parent, out = ast.parse(source), {}, []
     for n in ast.walk(tree):
         for c in ast.iter_child_nodes(n):
@@ -91,6 +96,32 @@ def test_no_test_asserts_that_the_host_was_fast():
     # The forms that round 22 found outside the guard (TESTS 5).
     for ln in ("    assert 0.6 <= waited < 5, 'x'", "    assert 2 <= waited < 29, waited", "    assert float(out[1]) < 0.5, 'x'", "    assert took <= 10"):
         assert float(fast.search(ln).group(1)) < 30, ln
+
+
+GUESSED_INBOX_WAIT = re.compile(r"\.texts\((?:\w+ *= *)?[\d.]")
+
+
+def test_no_test_gives_the_fake_inbox_a_length_of_time():
+    """FakeInbox.texts() returns once the inbox has read all that was sent. A wait of 0.2 s could miss a late message, and one of
+    60 s cost eleven tests a minute each (2026-12-24)."""
+    bad = [f"tests/{p.relative_to(TESTS)}:{i}: {ln.strip()[:100]}" for p in sorted(TESTS.rglob("*.py")) if p.name != Path(__file__).name
+           for i, ln in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if GUESSED_INBOX_WAIT.search(ln)]
+    assert not bad, "call texts() with no wait:\n" + "\n".join(bad)
+    assert GUESSED_INBOX_WAIT.search("assert box.texts(0.5) == []") and GUESSED_INBOX_WAIT.search("box.texts(timeout=3)")
+    assert not GUESSED_INBOX_WAIT.search("assert box.texts() == []")
+
+
+def test_final_texts_waits_for_a_detached_sender(tmp_path):
+    """run() returns while a detached child may still send. A test of a refusal must see that message (review of 2026-12-24)."""
+    env = {**os.environ, "FLEET_INBOX_DIRS": str(tmp_path / "in")}
+    inbox = FakeInbox(env, 7)
+    late = ("import json, socket, time; time.sleep(1); s = socket.socket(socket.AF_UNIX); s.connect(%r); "
+            "s.sendall(json.dumps({'message': {'content': 'late'}}).encode() + b'\\n')" % inbox.path)
+    try:
+        subprocess.run([sys.executable, "-c", "import subprocess, sys; subprocess.Popen([sys.executable, '-c', %r], start_new_session=True)" % late], env=env, check=True)
+        assert inbox.final_texts() == ["late"]
+    finally:
+        inbox.close()
 
 
 def test_no_page_wait_gives_up_before_the_default_limit():
@@ -225,7 +256,8 @@ def test_a_gate_with_every_package_fails_on_a_missing_one(monkeypatch):
     ci, runner = REPO / ".github" / "workflows" / "ci.yaml", REPO / "tools" / "ci" / "suite-parallel.sh"
     if not (REPO / "tools" / "publish-public.py").exists():
         return  # the public tree has another workflow
-    assert ci.read_text().count('GESTALT_ALL_PACKAGES: "1"') == 2 and "GESTALT_ALL_PACKAGES=1" in runner.read_text()
+    steps = {j: s for j, spec in yaml.safe_load(ci.read_text())["jobs"].items() for s in spec["steps"] if "-m pytest" in s.get("run", "")}
+    assert all(steps[j]["env"]["GESTALT_ALL_PACKAGES"] == "1" for j in ("unit-1", "unit-2", "ui")) and "GESTALT_ALL_PACKAGES=1" in runner.read_text()
     need = {"fastapi", "httpx", "uvicorn", "websockets", "paho-mqtt"}  # starlette comes with fastapi
     listed = {re.split(r"[>=<\[]", ln)[0].strip() for ln in (TESTS / "requirements-ci.txt").read_text().splitlines()}
     assert need <= listed and need <= set(re.search(r"^PKGS=\((.*)\)$", runner.read_text(), re.M)[1].split())

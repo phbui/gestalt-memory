@@ -110,6 +110,7 @@ A thin result set is not evidence of absence — it may be evidence of the gap.
 
 CITATION RULES (mandatory):
 - Every factual claim MUST have a source URL.
+- A paper is cited only after you have read its full text once, every page and not a grep. Never cite one from its abstract or a search summary. Give the page or line of each quoted fact. List a paper you could not get in full as NOT READ with the access it needs, and cite it for no claim. Take only as many papers as you can read whole.
 - Use inline citations: "CRDT convergence guarantees eventual consistency [1]"
 - Collect all sources in a numbered reference list at the end.
 - If two sources conflict, note the conflict and cite both.
