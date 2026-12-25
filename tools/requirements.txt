@@ -1,0 +1,28 @@
+sentence-transformers>=3.0
+# transformers 5.17 removed ModuleUtilsMixin.get_extended_attention_mask, which stella_en_400M_v5's modelling code calls, so the
+# default embedder does not load on 5.17 or later (checked 5.16.1 has it, 5.17.0 and 5.18.0 do not, 2026-10-12). The stored numbers
+# were produced on 5.15 (evals/retrieval/requirements-bench.lock) and the hub runs 5.16.
+transformers>=5.5,<5.17
+sqlite-vec>=0.1.0
+# <2: mcp 2.0.0 removed mcp.server.fastmcp, which gestalt-mcp-server.py imports.
+# <1.30: gestalt-mcp-server.py sets mcp.settings.host, which the Settings model dropped after
+# 1.29 — a fresh venv on node06 (2026-09-07) resolved the newest 1.x and the service died with
+# '"Settings" object has no field "host"'. Every working node runs 1.29.1.
+mcp[cli]>=1.0,<1.30
+httpx>=0.27
+# nomic-embed-text-v1.5 loads through transformers' own nomic_bert class on transformers 5.5 or later (see
+# tools/gestalt_embed_config.py). On an older library it falls back to pinned remote code, whose modeling file
+# imports einops; without it the index build dies at model load there.
+einops>=0.7
+# sentence-transformers pulls torch in transitively with no CUDA pin, so a bare
+# `uv/pip install -r` can resolve a torch cuXXX wheel newer than the node's
+# installed NVIDIA driver — torch then silently falls back to CPU with no
+# error, and a full-corpus --force embed pins every core for tens of minutes
+# instead of finishing on the GPU in seconds (verified 2026-08-18: driver
+# 572.70/CUDA 12.8 + torch's default cu130 resolve = CPU fallback). On a node
+# with an NVIDIA GPU, after installing this file, reinstall torch against the
+# index matching `nvidia-smi`'s "CUDA Version" header, e.g. for CUDA 12.8:
+#   uv pip install --index-url https://download.pytorch.org/whl/cu128 --force-reinstall torch
+# tools/gestalt-index-builder.py now refuses a >500-chunk --force embed when
+# it detects this mismatch (_warn_if_gpu_wasted) rather than silently
+# spinning CPU.

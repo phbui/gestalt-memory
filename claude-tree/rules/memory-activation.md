@@ -1,0 +1,3 @@
+# Memory Activation
+
+At SessionStart the hook injects a `<gestalt-memory>` block (capped at 4,000 characters). It holds Letta memory blocks when the hub answers, plus the repo hint, the latest briefing and, when they fit, recent session summaries. Treat it as active state: apply `core_directives` and `guidance` unconditionally, resume `pending_items`, and let `user_preferences` and `session_patterns` override defaults. If the block is absent, proceed normally. A gestalt curated entry wins over a Letta block. Between a Letta block and native `MEMORY.md`, prefer the one updated more recently. Block details: `references/memory-activation.md`.

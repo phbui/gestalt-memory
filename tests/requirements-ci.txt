@@ -1,0 +1,39 @@
+# The packages the CI unit job installs, and the only ones tools/ci/ci-local.sh gives its fresh venv (2026-12-15).
+# CI run 49494837465 failed on psutil and fastapi, which the local round runner had and CI did not. One file now feeds both.
+# Every version is exact (2026-12-23), so the run on main installs what the run on the pull request installed. These are the
+# versions the unit job passed with that day. To move them, install the first block without versions in a fresh Python 3.12
+# venv, run the suite, and write down `pip freeze`. Add a package here, never in ci.yaml.
+pytest==9.2.0
+pytest-cov==7.1.0
+pytest-xdist==3.9.0
+pyyaml==6.0.5
+markdown==3.11.4
+numpy==2.5.5
+psutil==7.2.2
+fastapi==0.168.4
+httpx==0.29.0
+uvicorn==0.58.0
+websockets==17.4
+paho-mqtt==2.2.0
+python-multipart==0.0.37
+# What those bring along.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+certifi==2026.11.20
+click==8.5.1
+coverage==7.18.0
+execnet==2.1.2
+h11==0.16.0
+httpcore==1.0.9
+idna==3.22
+iniconfig==2.3.1
+opentelemetry-api==1.46.2
+packaging==26.4
+pluggy==1.7.0
+pydantic==2.14.4
+pydantic-core==2.50.5
+pygments==2.21.1
+starlette==1.11.2
+typing-extensions==4.16.0
+typing-inspection==0.4.5

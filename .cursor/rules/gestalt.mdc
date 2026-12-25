@@ -1,0 +1,13 @@
+---
+description: Gestalt knowledge base — learned rules and knowledge for this workspace. Always check gestalt before answering questions or working on tasks.
+alwaysApply: true
+---
+
+# Gestalt
+
+`gestalt/` is the workspace-root knowledge base, agent-agnostic (Cursor and Claude Code). Full rule text, MANIFEST and GRAPH detail, linking rules: `references/gestalt-rule.md`. Write mechanics load from `rules/gestalt-operations.md` when you touch `gestalt/`.
+
+- **Search before answering.** Before a task, call `gestalt_search`, then read the entries it points at. Cite what you use ("Per gestalt/knowledge/the-relevant-entry.md, …"). Use `gestalt_route` for a skill and `gestalt_manifest('<slug>')` for a slug's links. Never read `MANIFEST.md` (85 KB) or `MANIFEST-papers.md` (190 KB) whole. `GRAPH.md` answers data-flow questions and `SOURCES.md` points to Notion, Linear and Slack. A `slug` with no knowledge file may be a rule under `rules/` or a reference.
+- **Scope is personal.** `phbui/gestalt` is personal. Never write an entry, and never let auto-capture create one, for a repo or system owned by an employer or client (internal repos, topologies, contracts, customer data, access recipes, incidents). Say once: "Skipping gestalt capture — work-owned repo." Generic techniques with no internal identifiers are fine. Remove a work-system entry, do not redact it.
+- **Writes.** When you read a personal repo's README, Taskfile or pyproject and no entry exists, create `knowledge/<repo>.md`. Rewrite a stale one. When the user corrects a mistake, update gestalt without asking and confirm: "Updated gestalt." Search before creating an entry. Regenerate indices as `gestalt-operations.md` ## Index Regeneration says.
+- **The Claude tree is `claude-tree/`.** Edit it only, then run `tools/sync-cursor-tree.py --write`. Never edit `.cursor/` by hand (`rules/dual-agent-sync.md`). Near the context limit, run `/save` before the chat is summarized.

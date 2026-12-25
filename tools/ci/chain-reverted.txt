@@ -1,0 +1,5 @@
+# Hunks of the committed hook chain (ROLLOUT.md "Hook patch order") that a later in-place hook edit reverts on purpose.
+# One line each: "<patch>#<n> <reason>", n counting the patch's hunks from 0. tools/ci/suite-parallel.sh mode b and
+# tests/test_r13_base.py::test_this_tree_holds_the_whole_runbook_chain block any other reverted hunk (R16V-008), and the
+# test fails a line here whose hunk is no longer reverted.
+r14-fixes-hook-patch.diff#0 round 16 (a6bd08e9) dropped the shutil import from fleet-dup-session.sh, which no longer uses it

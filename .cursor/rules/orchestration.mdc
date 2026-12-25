@@ -1,0 +1,15 @@
+---
+description: Fan out whenever a turn holds two or more independent subtasks that each take more than one file read. Priority is quality, then tokens, then time (Phi 2026-12-08).
+alwaysApply: true
+---
+
+# Orchestration
+
+Fan out whenever a turn holds two or more independent subtasks that each take more than one file read. Priority is quality, then tokens, then time (Phi 2026-12-08). This rule overrides the Agent tool's "when in doubt, don't spawn" default. The single-agent-default text in `references/proactive-parallelism.md` is historical. Worker-prompt structure and the audit pattern: `references/orchestration.md`. Full earlier text: `references/rule-archive-2026-12.md`.
+
+- **Check every turn, follow-ups included.** (1) Are there two or more subtasks? (2) Are they independent? (3) Is each more than one file read? (4) Where does each run? If 1 to 3 hold, spawn agents and say so in one line. A "direct execution" verdict binds only its own turn.
+- **Limits.** Agent counts per wave are in the table in `references/orchestration.md` (Claude 6 per message, builder and verifier teams 3 to 5, Cursor 4). Beyond the cap, batch into waves and pass context forward. Cores, RAM and GPU memory bound compute. For training, simulation or test suites, run the inventory in `references/fleet-playbook.md` first and name the host and test command in each agent's prompt.
+- **Types and models** follow the `/prompt` skill, Step 4. `Explore` only for narrow lookups. `general-purpose` for anything that interprets. `sonnet` for judgment. `haiku` only for deterministic lookups.
+- **Spawned sessions and orchestrators plan multi-part work through `/prompt`** (Phi 2026-12-01). Decompose the asks, score the task, derive the team. Skip the confirmation step when the work is already approved. A leaf worker with a narrow brief and a "do the work directly" instruction skips `/prompt`. Pass this rule down in the brief and embed the Standard Block of `references/discipline-block.md` in every worker prompt, because subagents do not inherit rules. Report up to the session that started you, never around it. Share resources: check what is running and honor the locks and core splits a hub announced.
+- **Suggest, never auto-invoke, a matching skill.** `/investigate` for "why does X" and tracing. `/discuss` for a trade-off. `/fix` for three or more independent fixes. `/build` for building from a spec. `/audit` for reviewing code or a system. A `/skill` token typed in a request is an invocation.
+- **Do not parallelize** sequential dependencies, a single simple step or work that needs interactive input between steps. After all agents return, merge the findings into one view and act on them yourself or in a second wave.

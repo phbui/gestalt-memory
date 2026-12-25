@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software or its benchmark results, please cite it as below."
+type: software
+title: "gestalt-memory: local search over Markdown notes for coding agents, with a rerunnable BEIR benchmark"
+abstract: "A Markdown knowledge base for Claude Code and Cursor, searched by stella_en_400M_v5 dense vectors in SQLite with sqlite-vec, full-text BM25 as the lexical fallback and an optional Qwen3-Reranker-0.6B rerank, plus session hooks, skills, rules and an evaluation harness. The repository reports nDCG@10 on BEIR SciFact, NFCorpus and FiQA with seeded confidence intervals and paired permutation tests, and one command reproduces the table."
+authors:
+  - family-names: Bui
+    given-names: Philip
+    affiliation: "New York University"
+repository-code: "https://github.com/phbui/gestalt-memory"
+doi: 10.5281/zenodo.23324594
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.23324594
+    description: "The concept DOI, which resolves to the newest release."
+  - type: doi
+    value: 10.5281/zenodo.23324595
+    description: "The DOI of version 0.1.0."
+license: Apache-2.0
+version: 0.1.0
+date-released: "2026-10-12"
+keywords:
+  - agent memory
+  - dense retrieval
+  - cross-encoder reranking
+  - BEIR
+  - Claude Code

@@ -1,0 +1,3 @@
+# Failures tools/ci/suite-parallel.sh reports as KNOWN, never GREEN. One pytest node id per line, then "# why".
+# A run is KNOWN only when every failure is listed here. Remove a line in the commit that fixes the test.
+# Source: vet/BRIEF-R9.md "Known failures that are not findings", and the round-10 calibration runs.

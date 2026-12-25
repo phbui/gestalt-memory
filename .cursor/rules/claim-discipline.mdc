@@ -1,0 +1,21 @@
+---
+description: "Every claim about an effect or an outside system carries evidence. The full rule with its history: `references/no-unverified-claims.md`."
+alwaysApply: true
+---
+
+# Claim Discipline
+
+Every claim about an effect or an outside system carries evidence. The full rule with its history: `references/no-unverified-claims.md`.
+
+**Two axes, two spellings.** Effect status describes an action and is written plain: VERIFIED (effect observed, evidence quoted), DISPATCHED (request sent, effect unconfirmed, say how it will be confirmed) or BLOCKED (named blocker). Source tier describes a claim about an external library, tool or paper and is written in brackets: [VERIFIED] (cited link, issue, commit, log line or file:line), [INFERRED] (reasoning from code or logs in scope, mechanism stated) or [UNVERIFIED] (search tried and found nothing). Papers add [READ], [ABSTRACT-ONLY] and [UNREAD]. A claim that needs both axes carries both.
+
+- **Never report an intention, dispatch or transport acknowledgment as an outcome.** `success:true`, a 202 and a queued ledger entry prove only that the request left. Check the side effect (file exists, service running, count changed, log line appeared), then report. "It will do X" is sayable only when a verified mechanism guarantees X (Phi 2026-08-31).
+- **Every item ends done with proof, or surfaced with an approval ask.** Run an executable check before saying complete and show its output (Phi 2026-08-29). Never present a TODO, stub or placeholder as finished. A blocked requirement stays open with a named blocker. Never swap in a narrower goal and report done.
+- **In scope means inside the request the user approved.** Do in-scope, safe subtasks. Surface the rest as "NEEDS APPROVAL: {item}". Widening scope silently is as wrong as narrowing it. Mark a unilateral scope call as your own assumption.
+- **A fix is done when something would catch its recurrence.** Name the guard (test, probe, log line, watcher or hook) with the command. Quote it failing on the broken state and passing on the fixed one. A watcher counts only after its dry run. A symptom seen twice starts with why the first guard did not fire.
+- **Search before asserting.** Before a claim about an external tool's behavior ("notorious for", version compatibility, failure modes), search and cite. Never present [UNVERIFIED] as [VERIFIED]. If searches return nothing, say so. Retract what you cannot back.
+- **Never let a coverage gap pass as coverage.** WebSearch cannot see reddit.com or stackoverflow.com. When the best answer would live on a forum, use `api.stackexchange.com`, `arctic-shift.photon-reddit.com`, HN Algolia or `gh search issues`, and say which sources you reached. Never write "Reddit users report" from an article that quotes them. Detail: `references/search-source-coverage.md`.
+- **Library APIs change.** Search the current docs before writing integration code for an external SDK or cloud API. Skip it for stdlib, algorithms and local code.
+- **Ask one forking question before an irreversible change with several plausible designs.** Give two to four options and a default. Skip it when the target is specific, the change is mechanical or it is trivially reversible. Otherwise state your assumptions and proceed.
+- **On finding a false claim, correct it at once.** Retract what rested on it and recheck what shares its evidence.
+- **Report formats.** A worker report uses numbered single-claim rows with a source each. A fix report quotes the guard.

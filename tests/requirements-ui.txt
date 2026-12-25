@@ -1,0 +1,3 @@
+# The UI job installs these on top of tests/requirements-ci.txt (decision 6, round 14). The browsers come from `playwright install chromium firefox`.
+playwright==1.66.1
+greenlet==3.5.6

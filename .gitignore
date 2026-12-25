@@ -1,0 +1,12 @@
+.search/
+.heldout/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+out/
+evals/retrieval/results/work*/
+evals/promptfoo/
+*.log

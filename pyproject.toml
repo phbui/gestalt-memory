@@ -1,0 +1,108 @@
+[build-system]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gestalt-memory"
+dynamic = ["version", "readme"]
+description = "Search a folder of Markdown notes from the terminal or from Claude Code, on your own machine"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.md"]
+authors = [{ name = "Philip Bui" }]
+keywords = ["markdown", "notes", "search", "mcp", "claude-code", "bm25", "beir"]
+dependencies = ["mcp>=1.0,<1.30"]
+
+[project.optional-dependencies]
+semantic = [
+  "sentence-transformers>=3.0",
+  "transformers>=5.5,<5.17",
+  "sqlite-vec>=0.1.0",
+  "einops>=0.7",
+]
+bench = [
+  "ir_datasets==0.6.3",
+  "sentence-transformers==6.0.0",
+  "transformers==5.15.0",
+  "torch==2.11.0",
+  "sqlite-vec==0.1.9",
+  "numpy",
+  "pyyaml",
+  "einops",
+  "pyarrow>=15",
+]
+
+[project.scripts]
+gestalt-memory = "gestalt_core.cli:main"
+
+[project.urls]
+Repository = "https://github.com/phbui/gestalt-memory"
+Changelog = "https://github.com/phbui/gestalt-memory/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "VERSION"
+pattern = "(?P<version>[0-9][^\\s]*)"
+
+# PyPI shows the README outside the repository, so its relative links and images become full addresses there.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(!\[[^\]]*\])\((?!https?://)([^)]+)\)'
+replacement = '\1(https://raw.githubusercontent.com/phbui/gestalt-memory/main/\2)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#)([^)]+)\)'
+replacement = '](https://github.com/phbui/gestalt-memory/blob/main/\1)'
+
+[tool.hatch.build.targets.wheel]
+packages = ["tools/gestalt_core"]
+
+# These files find each other by relative path, and eight of them are tied to the published scores by hash. The package therefore repeats
+# the repository's small tree under gestalt_core/_tree and carries every file unedited. tests/check_dist.py compares the hashes.
+[tool.hatch.build.targets.wheel.force-include]
+"tools/gestalt_rank.py" = "gestalt_core/_tree/tools/gestalt_rank.py"
+"tools/gestalt_embed_config.py" = "gestalt_core/_tree/tools/gestalt_embed_config.py"
+"tools/gestalt_freshness.py" = "gestalt_core/_tree/tools/gestalt_freshness.py"
+"tools/gestalt-index-builder.py" = "gestalt_core/_tree/tools/gestalt-index-builder.py"
+"tools/gestalt-mcp-server.py" = "gestalt_core/_tree/tools/gestalt-mcp-server.py"
+"tools/gestalt_mcp_server.py" = "gestalt_core/_tree/tools/gestalt_mcp_server.py"
+"evals/retrieval/fusion.py" = "gestalt_core/_tree/evals/retrieval/fusion.py"
+"evals/retrieval/beir_bench.py" = "gestalt_core/_tree/evals/retrieval/beir_bench.py"
+"evals/retrieval/bench_engine.py" = "gestalt_core/_tree/evals/retrieval/bench_engine.py"
+"evals/retrieval/bench_stats.py" = "gestalt_core/_tree/evals/retrieval/bench_stats.py"
+"evals/retrieval/resumable.py" = "gestalt_core/_tree/evals/retrieval/resumable.py"
+"evals/retrieval/run_retrieval_evals.py" = "gestalt_core/_tree/evals/retrieval/run_retrieval_evals.py"
+"evals/retrieval/heldout_datasets.py" = "gestalt_core/_tree/evals/retrieval/heldout_datasets.py"
+"evals/retrieval/assign_splits.py" = "gestalt_core/_tree/evals/retrieval/assign_splits.py"
+"evals/retrieval/reproduce.py" = "gestalt_core/_tree/evals/retrieval/reproduce.py"
+"evals/retrieval/check_env.py" = "gestalt_core/_tree/evals/retrieval/check_env.py"
+"evals/retrieval/requirements-bench.txt" = "gestalt_core/_tree/evals/retrieval/requirements-bench.txt"
+"evals/retrieval/results/summary.json" = "gestalt_core/_tree/evals/retrieval/results/summary.json"
+"knowledge/sample-commit-conventions.md" = "gestalt_core/_sample/sample-commit-conventions.md"
+"knowledge/sample-evaluation-statistics.md" = "gestalt_core/_sample/sample-evaluation-statistics.md"
+"knowledge/sample-incident-record.md" = "gestalt_core/_sample/sample-incident-record.md"
+"knowledge/sample-rank-fusion.md" = "gestalt_core/_sample/sample-rank-fusion.md"
+"knowledge/sample-session-hooks.md" = "gestalt_core/_sample/sample-session-hooks.md"
+
+# `uv build` makes the wheel from the sdist, so the sdist holds every file named above and no other tool of the repository.
+[tool.hatch.build.targets.sdist]
+include = [
+  "/tools/gestalt_core/*.py",
+  "/tools/gestalt_rank.py",
+  "/tools/gestalt_embed_config.py",
+  "/tools/gestalt_freshness.py",
+  "/tools/gestalt-index-builder.py",
+  "/tools/gestalt-mcp-server.py",
+  "/tools/gestalt_mcp_server.py",
+  "/evals/retrieval/*.py",
+  "/evals/retrieval/requirements-bench.txt",
+  "/evals/retrieval/results/summary.json",
+  "/knowledge/sample-*.md",
+  "/VERSION",
+  "/LICENSE",
+  "/NOTICE",
+  "/THIRD-PARTY-NOTICES.md",
+  "/README.md",
+]
