@@ -79,6 +79,7 @@ Scores are the MTEB results repository's per-task numbers at commit `b64a5db`, 2
 | bge-large-en-v1.5 | open, MIT | 335M | 335M, 0.7 GB fp16 | 0.746 | 0.381 | MTEB results |
 | bge-base-en-v1.5 | open, MIT | 109M | 109M, 0.2 GB fp16 | 0.743 | 0.374 | MTEB results |
 | OpenAI text-embedding-3-small | closed API | $0.02/M | $0.02/M | 0.734 | 0.383 | MTEB results |
+| claude-note with QMD 2.8.3 | open, MIT | not stated | not stated | 0.705 | 0.321 | Self-reported in its README of 2026-12-20, the whole notes tool on its own harness, full test splits |
 | nomic-embed-text-v1.5 | open, Apache-2.0 | 137M | 137M, 0.3 GB fp16 | 0.703 | 0.347 | MTEB's run of the same model with cosine ranking |
 | BM25 + cross-encoder, BEIR paper | open | 110M | BM25 + 110M | 0.688 | 0.350 | BEIR paper, Table 2 |
 | Contriever | open | 110M | 110M | 0.677 | 0.328 | Pyserini BEIR reproductions |

@@ -264,6 +264,19 @@
   "in_table": false
  },
  {
+  "name": "claude-note with QMD 2.8.3",
+  "open": true,
+  "params_m": null,
+  "scifact": 0.7052,
+  "nfcorpus": 0.321,
+  "cost": "not stated",
+  "licence": "MIT",
+  "note": "self-reported in its README of 2026-12-20, the whole notes tool on its own harness, full test splits",
+  "short": "claude-note",
+  "kind": "notes tool, hybrid with reranker",
+  "in_table": true
+ },
+ {
   "name": "nomic-embed-text-v1.5",
   "open": true,
   "params_m": 137,

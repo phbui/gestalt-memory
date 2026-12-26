@@ -2,7 +2,7 @@
 
 All notable changes to this repository. The version in `VERSION` and in `CITATION.cff` match the newest entry here.
 
-## 0.2.0, 2026-12-24
+## 0.2.0, 2026-12-25
 
 The first version on PyPI. The project is now named `gestalt-memory`.
 

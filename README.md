@@ -187,7 +187,7 @@ The reranked row is the headline. It is what `--rerank on` gives you: the top 40
 
 The conventional threshold is p < 0.05. The dense leg's gain over BM25 clears it on all three sets by a wide margin. The reranker's gain over the dense leg clears it on FiQA, 1.9 points at p 0.0001, and does not on SciFact, 1.4 points at p 0.09, or on NFCorpus, under a point at p 0.13. So the two scientific sets do not separate the reranked system from the dense leg, and FiQA, where BM25 trails the dense leg by thirty points, is where the reranker earns its place.
 
-**Comparison with released systems.** The table lists the systems most people use, the ones that compete with gestalt in size or score, and the baselines from the BEIR paper. It is sorted by SciFact score. Scores are the MTEB results repository's own per-task numbers from 2026-10-09, except the stella_en_400M_v5 and gte-base-en-v1.5 rows, which are the results files their model cards publish, marked as such in the data file. Those are the BEIR test splits at nDCG@10, each model's own run with its own prompts. The gestalt rows are measured here. FiQA is not in this table: the published rows were collected for the two sets the comparison began with. The full data file, with 40 systems and their licences, memory and prices, is `docs/released-systems.json`, and the method page has the longer table.
+**Comparison with released systems.** The table lists the systems most people use, the ones that compete with gestalt in size or score, and the baselines from the BEIR paper. It is sorted by SciFact score. Scores are the MTEB results repository's own per-task numbers from 2026-10-09, except the stella_en_400M_v5 and gte-base-en-v1.5 rows, which are the results files their model cards publish, marked as such in the data file. Those are the BEIR test splits at nDCG@10, each model's own run with its own prompts. The claude-note row is another notes tool, and its scores are the ones its README reports for the whole tool on its own harness, on the same two test splits. The gestalt rows are measured here. FiQA is not in this table: the published rows were collected for the two sets the comparison began with. The full data file, with 41 systems and their licences, memory and prices, is `docs/released-systems.json`, and the method page has the longer table.
 
 | System | Type | Parameters, or price | SciFact | NFCorpus |
 |---|---|---|---|---|
@@ -202,6 +202,7 @@ The conventional threshold is p < 0.05. The dense leg's gain over BM25 clears it
 | bge-large-en-v1.5 | dense | 335M | 0.746 | 0.381 |
 | bge-base-en-v1.5 | dense | 109M | 0.743 | 0.374 |
 | OpenAI text-embedding-3-small | dense API | $0.02/M | 0.734 | 0.383 |
+| claude-note with QMD 2.8.3 | notes tool, hybrid with reranker | not stated | 0.705 | 0.321 |
 | nomic-embed-text-v1.5 | dense | 137M | 0.703 | 0.347 |
 | BM25 + cross-encoder, BEIR paper | two stage | 110M | 0.688 | 0.350 |
 | Contriever | dense | 110M | 0.677 | 0.328 |
