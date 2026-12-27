@@ -28,6 +28,7 @@ TESTS = REPO / "tests"
 # a lower bound that only makes the test slower on a loaded host. A new one needs its reason here.
 STUB = "a stub that is slow on purpose; the test looks at what the caller did meanwhile"
 SLEEPS_ALLOWED: dict[tuple[str, str], str] = {
+    ("fleet_stubs/fake_claude.py", "main"): STUB,
     ("test_gpu_duty.py", "predict"): STUB,
     ("test_ollama_nothink_proxy.py", "do_POST"): STUB,
     ("test_zoo.py", "encode"): STUB,

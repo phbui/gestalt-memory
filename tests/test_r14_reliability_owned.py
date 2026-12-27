@@ -146,7 +146,7 @@ def test_the_warn_subcommand_writes_one_warn_line(tmp_path):
 def test_failure_lines_of_fleet_sync_are_warn():
     """Edge E8: 386 'merge failed' and 542 'publish failed' lines sat at INFO on the hub, so a WARN-keyed alert saw none."""
     src = (BIN / "fleet-sync").read_text()
-    for needle in ('"publish failed: $1"', '"$n: fetch $remote failed"', '"$n: push failed (', '"gestalt: could not refresh $name"',
+    for needle in ('"publish failed: $1"', '"$n: fetch $remote failed (', '"$n: push failed (', '"gestalt: could not refresh $name"',
                    '"gestalt: index builder failed on hub after pull"'):
         lines = [l for l in src.splitlines() if needle in l]
         assert lines and all(re.search(r"\bwarn " + re.escape(needle[:1]), l) for l in lines), (needle, lines)

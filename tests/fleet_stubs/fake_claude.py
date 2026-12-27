@@ -16,6 +16,7 @@ import os
 import socket
 import sys
 import termios
+import time
 import tty
 
 
@@ -45,16 +46,19 @@ def main():
     rec = {"pid": pid, "sessionId": a.sid, "cwd": a.cwd, "kind": "interactive", "procStart": proc_start(pid),
            "startedAt": 0, "tmux": a.seat + ":@1.%1", "messagingSocketPath": sock_path}
     path = os.path.join(sess, "%d.json" % pid)
-    with open(path, "w") as f:
-        json.dump(rec, f)
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     tty.setraw(fd)
     draft, insert = "", True
+    # The slow host of a race test: seconds before the first drawn box, and before a Ctrl+C is handled.
+    time.sleep(float(os.environ.get("FAKE_CLAUDE_DRAW_S") or 0))
 
     def render():  # the input box the way fleet-seat-keys reads it: a prompt line at column 0, then a rule
         os.write(1, ("\x1b[2J\x1b[H\u276f " + draft + "\r\n" + "\u2500" * 40 + "\r\n").encode("utf-8"))
     try:
+        render()
+        with open(path, "w") as f:  # after the first drawn box, so a test that waits for this file has a seat it can type into
+            json.dump(rec, f)
         while True:
             render()
             ch = os.read(fd, 1).decode("latin-1")
@@ -62,6 +66,7 @@ def main():
                 if a.vim:
                     insert = False
             elif ch == "\x03":
+                time.sleep(float(os.environ.get("FAKE_CLAUDE_CLEAR_S") or 0))
                 draft = ""
             elif ch in "\r\n":
                 if draft == "/exit":

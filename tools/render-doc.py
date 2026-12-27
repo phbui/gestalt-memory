@@ -223,6 +223,31 @@ def first_heading(md_text: str, fallback: str) -> str:
     return fallback
 
 
+# Stems many folders share. Published under the stem alone, one session's RESULTS.md replaced another's page (DEP24-23).
+GENERIC = ("brief changelog design doc document draft findings index log main notes? output page plan readme reports? results? "
+           "review state status summary todo").split()
+GENERIC_RE = re.compile(r"(%s)([-_. ]*v?\d+)*" % "|".join(GENERIC))
+GENERIC_DIRS = {"artifacts", "docs", "out", "scratchpad", "tmp"}
+
+
+def default_topic(src: Path) -> str:
+    """The topic for a source with no --publish TOPIC: its stem, or <folder>-<stem> when the stem is generic. A folder with
+    a generic name of its own is passed over, up to the home folder."""
+    def slug(s: str) -> str:
+        return re.sub(r"[^a-z0-9._-]+", "-", s.lower()).strip("-._")
+    stem = slug(src.stem) or "doc"
+    if not GENERIC_RE.fullmatch(stem):
+        return stem
+    home = Path.home().resolve()
+    for p in src.resolve().parents:
+        if p == home:
+            break
+        name = slug(p.name)
+        if name and name not in GENERIC_DIRS and not GENERIC_RE.fullmatch(name):
+            return f"{name}-{stem}"
+    return f"home-{stem}"
+
+
 def out_dir_for(src: Path, out_dir: Path | None) -> Path:
     """Where the render lands. Never /tmp.
 
@@ -340,7 +365,8 @@ def main() -> None:
                     help="where to write (default: beside the source, or "
                          "~/artifacts/<stem>/ if the source is outside $HOME)")
     ap.add_argument("--publish", nargs="?", const="", default=None, metavar="TOPIC",
-                    help="also phone-publish the render (topic defaults to the file stem). "
+                    help="also phone-publish the render (topic defaults to the file stem, with the folder name "
+                         "before a generic stem such as results). "
                          "Automatic when the calling session is over ssh.")
     args = ap.parse_args()
 
@@ -355,7 +381,7 @@ def main() -> None:
         for p in paths:
             print(f"file://{p}")
     if args.publish is not None or mode == "ssh":
-        topic = args.publish or re.sub(r"[^a-z0-9._-]+", "-", args.source.stem.lower()).strip("-") or "doc"
+        topic = args.publish or default_topic(args.source)
         url = publish(paths, topic)
         if url:
             print(f"VERIFIED {url}")

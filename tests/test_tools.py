@@ -269,7 +269,27 @@ def test_main_over_ssh_publishes_through_the_stub_and_prints_only_the_https_url(
     monkeypatch.setattr(render_doc.sys, "argv", ["render-doc.py", str(src)])
     render_doc.main()
     out = capsys.readouterr().out
-    assert calls == ["notes"] and out.strip() == "VERIFIED https://hub.example/index/notes/notes.html"
+    assert calls == ["home-notes"] and out.strip() == "VERIFIED https://hub.example/index/notes/notes.html"
+
+
+@pytest.mark.parametrize("rel, topic", [
+    ("artifacts/road-study/RESULTS.md", "road-study-results"),
+    ("artifacts/road-study/docs/report_v2.md", "road-study-report_v2"),
+    ("artifacts/plan/STATE.md", "home-state"),
+    ("artifacts/road-study/lane-width.md", "lane-width"),
+])
+def test_a_generic_stem_takes_the_folder_name_into_the_topic(render_doc, tmp_path, monkeypatch, rel, topic):
+    """DEP24-23: over ssh any RESULTS.md was published as `results` and replaced another session's page."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("FLEET_LINKS", "ssh")
+    calls = []
+    monkeypatch.setattr(render_doc, "publish", lambda paths, topic: calls.append(topic) or "https://hub.example/x")
+    src = tmp_path / rel
+    src.parent.mkdir(parents=True)
+    src.write_text("# T\n", encoding="utf-8")
+    monkeypatch.setattr(render_doc.sys, "argv", ["render-doc.py", str(src)])
+    render_doc.main()
+    assert calls == [topic]
 
 
 def test_main_exits_when_source_does_not_exist(render_doc, tmp_path, monkeypatch):

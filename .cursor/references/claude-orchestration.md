@@ -73,6 +73,8 @@ Task 6: Integration test + final audit             — blocked_by: [3, 4, 5]
 
 Use `isolation: worktree` when spawning subagents that write code in parallel. Each agent gets a temporary git worktree — a full isolated copy of the repo.
 
+This holds only when the session starts inside a git repo. From a workspace root that holds many repos, the nested gestalt folder resolves to the live checkout and large sibling folders are copied into `/tmp` (tested 2026-12-23). Start such an agent without a worktree and give it its own files.
+
 Benefits over logical file-cluster partitioning:
 - No race conditions on shared files
 - Each agent can run tests against its own changes

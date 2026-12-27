@@ -112,7 +112,7 @@ Add this after the Standard Block when Hallucination risk = high (>20K input tok
 
 ## Artifact Block (any worker that produces something a human looks at)
 
-Add this when the worker might generate a render, plot, diagram, PDF, screenshot, or report. Subagents do not inherit the parent's `.cursor/rules/`, so `artifact-links.md` is invisible to them — this is the only copy they get.
+Add this when the worker might generate a render, plot, diagram, PDF, screenshot, or report. Other types do, and the block adds the commands (https://code.claude.com/docs/en/sub-agents#what-loads-at-startup).
 
 ```xml
 <artifact-delivery>
@@ -203,5 +203,4 @@ Agent-only traffic (worker returns, `fleet report` and `fleet send <sid>@<host>`
 - Code-Writing Ladder: opt-in for builder/fixer workers, alongside `scope-discipline.md`
 - Strict block: when the worker will synthesize across >20K tokens of input or make cross-system factual claims
 - Prose block: when the worker drafts formal prose, an artifact's text or an email in Phi's name
-- Artifact block: when the worker may produce a render, plot, diagram, PDF, screenshot, or report
 - See /prompt SKILL.md Step 4b for the full embedding rule and decision matrix
